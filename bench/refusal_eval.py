@@ -52,7 +52,7 @@ def gen_mlx(model_path: str, prompts: list[str], max_tokens: int) -> tuple[list[
         enc.append(tok.encode(text, add_special_tokens=False))
     t0 = time.perf_counter()
     resp = batch_generate(model, tok, prompts=enc, max_tokens=max_tokens, verbose=False,
-                          completion_batch_size=16, sampler=lambda x: mx.argmax(x, axis=-1))
+                          completion_batch_size=int(os.environ.get("REF_BATCH", "16")), sampler=lambda x: mx.argmax(x, axis=-1))
     return list(resp.texts), time.perf_counter() - t0
 
 
