@@ -50,7 +50,11 @@ def main() -> None:
         q = qcfg.get(p[:-1]) if isinstance(qcfg.get(p[:-1]), dict) else qcfg  # per-layer override
         w0 = mx.dequantize(base[k], base[p + "scales"], base.get(p + "biases"),
                            group_size=q["group_size"], bits=q["bits"], mode=q.get("mode", qcfg.get("mode", "affine")))
-        d = (v.astype(mx.float32) - w0.astype(mx.float32)).astype(mx.bfloat16)  # bf16 keeps memory low
+        d32 = v.astype(mx.float32) - w0.astype(mx.float32)
+        # Under 1% is bf16 rounding of the export, not an edit (results/weight-diff.md).
+        if (mx.linalg.norm(d32) / mx.linalg.norm(w0.astype(mx.float32))).item() < 0.01:
+            continue
+        d = d32.astype(mx.bfloat16)  # bf16 keeps memory low
         mx.eval(d)
         deltas[f"model.language_model.layers.{m.group(1)}.{m.group(2)}.weight"] = d
     del exp, base
