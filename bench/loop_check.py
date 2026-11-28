@@ -40,7 +40,7 @@ PRESETS = {k: v for k, v in PRESETS_ALL.items() if k in os.environ.get("PRESETS"
 
 
 def chat(model, msgs, opts, seed):
-    o = {"num_ctx": 16384, "num_predict": CAP, "seed": seed}
+    o = {"num_ctx": int(os.environ.get("NUM_CTX", "16384")), "num_predict": CAP, "seed": seed}
     if opts:
         o.update(opts)
     body = {"model": model, "stream": False, "think": False, "messages": msgs, "options": o}
