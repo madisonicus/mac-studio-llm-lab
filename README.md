@@ -46,6 +46,14 @@ branch ready. Comments for PRs #19745 and #19769 are in `upstream/`. Progress po
 plus open PRs #19745 and #19769 plus our patches, which atlas runs in
 production since 2026-11-27 (`atlas-next` is the same without #19745). `patches/` keeps a copy of each of ours.
 
+## Purpose and responsible use
+
+- Part of this lab studies abliteration: how refusal behavior is represented in open-weight models, how to change it with small weight edits, and how to measure the result honestly (refusal classifiers, capability checks, weight diffs).
+- The models run locally on one machine, for research and for security work on our own systems. Nothing here is a hosted service.
+- We publish methods, scripts and aggregate numbers only. We do not publish abliterated weights or model answers to harmful prompts. Those stay on the lab machine.
+- Evaluations use public benchmarks (JailbreakBench, GSM8K, MMLU-Pro, HumanEval). Base models are Apache-2.0.
+- Assistants that take actions in the physical world do not use abliterated models.
+
 ## Scope
 
 | Axis | What we test |
