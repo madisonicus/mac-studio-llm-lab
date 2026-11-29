@@ -1,3 +1,5 @@
+> **Filed** by Ben on 2026-11-29 as [ollama/ollama#20006](https://github.com/ollama/ollama/issues/20006). This file is the draft as written.
+
 Title: Request priority: let an interactive chat go ahead of batch requests on the same server
 
 I run one Ollama server for two kinds of callers: me, chatting in a web UI, and agents and batch jobs that send many requests in the background. With fair sharing, my chat gets slow as soon as background work runs. On an Apple M5 Ultra (96 GB), Qwen3.8 27B, MLX runner, one streamed 400-token chat while N background chats run (median of 4):
