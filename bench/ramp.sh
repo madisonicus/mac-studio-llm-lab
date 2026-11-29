@@ -11,7 +11,7 @@ f2_run() { name=$1; log=$2; mode=$3; shift 3
   if [ "$mode" = search ]; then
     sleep $F2_WARM; kill -0 $pid 2>/dev/null && f2 0 "$name warm"
     while kill -0 $pid 2>/dev/null; do
-      if tr '\r' '\n' < "$log" | grep -aoE 'Trial [0-9]+/[0-9]+' | tail -1 | awk -F'[ /]' '{exit !($2>=$3)}'; then f2 0.9 "$name last trial"; break; fi
+      if tr '\r' '\n' < "$log" | grep -aoE 'Trial [0-9]+/[0-9]+' | tail -1 | awk -F'[ /]' '{a=$2; b=$3} END{exit !(NR>0 && a>=b)}'; then f2 0.9 "$name last trial"; break; fi
       sleep 15
     done
   fi
