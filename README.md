@@ -146,6 +146,7 @@ and chat.
 | 2026-11-28 | **Repetition loops, Qwen3.8-9B-Distill in Ollama** (3 chats × 8 turns, thinking off, up to 1500 tokens, strict score: hits the cap AND the tail cycles; `bench/loop_check*.py`, `bench/loop_rescore.py`) | model-card sampling (temp 0.6, top_p 0.95, top_k 20): 3–5 / 48 in every Ollama arm (our build, snapshots off, MTP off, stock 0.40.18, Jinja raw prompt, bf16, stock 9B, no cache reuse); 16 / 72 on seeds 3–5. **Qwen thinking-off sampling (temp 0.7, top_p 0.8, presence_penalty 1.5): 1 / 72** on the same seeds. mlx-lm: 0 / 72. Greedy Ollama vs mlx-lm: same tokens until a near-tie, logprob gap 0.02–0.03 | not an Ollama bug: Ollama (like HF) applies temperature before top_p, mlx-lm after, so Ollama keeps fewer candidates at temp 0.6. Fix is sampling. Production 27B (temp 1.0): 0 / 72 |
 | 2026-11-28 | **Power steps and a touchy GFCI** (six trips; per-second `powermetrics`; `power/`) | trips: 2 of 6 after a step up, 2 of 6 after a step down (about 19 W), 2 of 6 after neither; Mac peak 177 W, never near the circuit limit. Low Power Mode + fixed 50% keep-warm floor: largest 1-s change 10.7 W. Closed-loop flattener at a 28 W target: 30.0 W (worse) | the rate of change matters, not the total. Fixed floor below the Low Power Mode cap is the calm option |
 | 2026-11-29 | **Abliteration 27B, exp 2: search scored by the classifier** (ARA, 100 trials, KL ≤ 0.15, auto-select; `bench/refusal_eval.py`, JailbreakBench, MLX) | refusals harmful / benign: **exp 2 61 / 18**; pass 1 (keyword-scored) 43 / 21; RVN 57 / 23; stock 95 / 49. Selected trial 76: 53/100 on heretic's own prompts. Trials under 50 refusals all had KL 7.8–12 | the classifier score gives the fewest benign refusals but a weaker edit under this KL limit. exp 3 tests a second pass on top |
+| 2026-11-29 | **Upstream: request priority filed** | [ollama/ollama#20006](https://github.com/ollama/ollama/issues/20006), from `upstream/issue-request-priority.md` | measured case: one chat slows 22% / 51% / 66% with 1 / 3 / 7 background streams |
 
 ## Model matrix (2026-11-27, idle atlas, Ollama 0.40.18)
 
@@ -237,7 +238,8 @@ Drafts of the issues we plan to file are in `upstream/`.
   speed up MTP verification and batched decode.
 - Ollama: follow-ups re-read up to 8k tokens because the prefix cache saves
   recurrent state only every 8192 tokens (fixed by patch 0006; issue draft in
-  `upstream/`). No KV quantization on MLX; no request priority.
+  `upstream/`). No KV quantization on MLX. No request priority: filed as
+  [ollama/ollama#20006](https://github.com/ollama/ollama/issues/20006) (2026-11-29).
 - Ollama open PRs we tested: #19769 (batched DFlash2 drafts, +58% at 8
   clients) and #19745 (disk cache; 2.2 GB written per turn unless writes wait
   for idle, our patch 0007). Both run in production here. #18358 is not
