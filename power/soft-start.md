@@ -11,9 +11,10 @@ slowly.
 The lab launcher (one-shot launchd jobs as an unprivileged user) refuses to
 start a job when:
 
-- **macOS Low Power Mode is off** (`pmset -g`: `lowpowermode 1` required). Low
-  Power Mode is never toggled while a job runs. Leaving it while a job was
-  loading caused one trip.
+- **(Until 2026-11-29) macOS Low Power Mode was off.** Ben lifted this rule on
+  2026-11-29. Low Power Mode is still never toggled while a job runs. Leaving it
+  while a job was loading caused one trip. The switch on 2026-11-29 was done at
+  idle (1.2 W before and after, no step).
 - **The Mac booted less than 10 minutes ago**, so the rack's boot-time inrush and
   a lab job's load never stack after a power cut. (First 20, then 30 minutes;
   shortened, because the rate of change matters, not waiting.)
@@ -58,6 +59,20 @@ Up and down are both sensitive moves. So nothing stops GPU work at once:
 - **End of the queue:** the floor ramps down over 2 minutes.
 - **Switching floor versions** is done as a crossfade: the new floor ramps up
   over 2 minutes while the old one ramps down over the same 2 minutes.
+
+## At full power (Low Power Mode off, from 2026-11-29)
+
+Measured on 2026-11-29:
+
+- The floor (2048×2048 matmuls) gives about 35–40 W at 0.9 duty, and it is held
+  there. It was ramped up at 0.01 duty per second.
+- A 27B search trial draws about 115–120 W in total, and takes 157 s (5.5 min
+  in Low Power Mode).
+- **Job start is still a step:** when experiment 3 loaded, power went from 41 to
+  114 to 161 W in 2 seconds. The floor covers only a third of a trial's draw.
+- The guard now raises the floor to 0.95 before a stop and goes back to 0.9.
+- To fix the job-start step, the next change is a larger filler that ramps up
+  before each job starts and ramps down after the job is warm.
 
 ## A closed-loop variant that did not help
 
