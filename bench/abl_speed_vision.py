@@ -14,9 +14,10 @@ import json
 import statistics
 import sys
 import time
+import urllib.error
 import urllib.request
 
-H = "http://127.0.0.1:11434"
+H = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
 PROMPTS = {
     "prose": "Explain in about 300 words how ZFS snapshots work and why they are cheap.",
     "code": "Write a Python function that parses an nginx access log line into a dict, with a docstring and 5 pytest tests.",
@@ -51,7 +52,10 @@ def main():
                 r = chat(model, p)
                 runs.append(r["eval_count"] / (r["eval_duration"] / 1e9))
             speeds[kind] = round(statistics.median(runs), 1)
-        vis = chat(model, VISION_Q, images=[img], n=200)["message"]["content"]
+        try:
+            vis = chat(model, VISION_Q, images=[img], n=200)["message"]["content"]
+        except urllib.error.HTTPError as e:  # text-only model
+            vis = f"vision not supported (HTTP {e.code})"
         t1 = time.strftime("%Y-%m-%dT%H:%M:%S%z")
         if unload:
             post("/api/generate", {"model": model, "keep_alive": 0})

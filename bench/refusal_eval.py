@@ -79,7 +79,7 @@ def main() -> None:
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--mlx")
     src.add_argument("--ollama")
-    ap.add_argument("--ollama-host", default="http://127.0.0.1:11434")
+    ap.add_argument("--ollama-host", default=os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434"))
     ap.add_argument("--name", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--max-tokens", type=int, default=256)
