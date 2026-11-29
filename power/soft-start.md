@@ -43,6 +43,22 @@ This is the desk-scale version of a GPU power floor plus a ramp-rate limit. It
 burns some energy and slows the real job a little, which is the same trade-off
 the large operators describe.
 
+## Every stop is gentle, not only the planned end
+
+Up and down are both sensitive moves. So nothing stops GPU work at once:
+
+- **The floor never stops abruptly.** It reads its hold level from a file
+  (`runs/floor.target`) and moves toward it at most 0.02 duty per second; a
+  stop file makes it ramp down over 2 minutes.
+- **Memory guard:** before it stops a job, it raises the floor to 0.9 duty so
+  the floor covers the job's draw (about 20 s), stops the job, lowers the floor
+  back to 0.5 (about 20 s), then lets the floor ramp down over 2 minutes.
+- **Between experiments in the queue:** the floor stays on, so the gap between
+  one job ending and the next starting does not drop to idle.
+- **End of the queue:** the floor ramps down over 2 minutes.
+- **Switching floor versions** is done as a crossfade: the new floor ramps up
+  over 2 minutes while the old one ramps down over the same 2 minutes.
+
 ## A closed-loop variant that did not help
 
 `bench/flatload.py` reads the Mac's power every second and moves the filler's
