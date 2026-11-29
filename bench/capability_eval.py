@@ -108,7 +108,7 @@ def score(task, resp, ref):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ollama", required=True)
-    ap.add_argument("--host", default="http://127.0.0.1:11434")
+    ap.add_argument("--host", default=os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434"))
     ap.add_argument("--name", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--gsm8k", type=int, default=100)
