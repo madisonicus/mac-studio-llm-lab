@@ -27,7 +27,7 @@ round near 3.3 tokens; +50% needs about 3.8 (see the results log and the
 
 Upstream: the turn-start snapshot fix is filed as
 [ollama#19952](https://github.com/ollama/ollama/issues/19952), with a PR
-branch ready. Comments for PRs #19745 and #19769 are in `upstream/`. Progress posts: [2026-11-27, day one](posts/2026-11-27-day-one.md), [2026-11-27, our own abliterated 9B](posts/2026-11-27-own-abliteration-9b.md).
+branch ready. Comments for PRs #19745 and #19769 are in `upstream/`. Power: [smoothing AI training power, and our breaker case study](power/README.md). Progress posts: [2026-11-27, day one](posts/2026-11-27-day-one.md), [2026-11-27, our own abliterated 9B](posts/2026-11-27-own-abliteration-9b.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="charts/models-dark.svg">
@@ -144,6 +144,7 @@ and chat.
 | 2026-11-27 | Abliteration 9B: capability screen, int4u through Ollama (GSM8K 100, MMLU-Pro 140, HumanEval 50) | stock 95 / 87 / 49; **ours 95 / 80 / 47**; third-party Q6_K 98 / 96 / 48 | `bench/capability_eval.py`; ours vs stock paired: MMLU-Pro 4 vs 11 questions, p = 0.12, not proven |
 | 2026-11-27 | Abliteration 9B: decode and MTP, int4u, 3 runs per kind | ours 211.8 / 275.1 / 206.0 tok/s vs stock 223.6 / 242.1 / 210.0; MTP acceptance 0.586 vs 0.625; vision spot check correct on both | `bench/abl_speed_vision.py`; vision and MTP tensors kept by the export |
 | 2026-11-28 | **Repetition loops, Qwen3.8-9B-Distill in Ollama** (3 chats × 8 turns, thinking off, up to 1500 tokens, strict score: hits the cap AND the tail cycles; `bench/loop_check*.py`, `bench/loop_rescore.py`) | model-card sampling (temp 0.6, top_p 0.95, top_k 20): 3–5 / 48 in every Ollama arm (our build, snapshots off, MTP off, stock 0.40.18, Jinja raw prompt, bf16, stock 9B, no cache reuse); 16 / 72 on seeds 3–5. **Qwen thinking-off sampling (temp 0.7, top_p 0.8, presence_penalty 1.5): 1 / 72** on the same seeds. mlx-lm: 0 / 72. Greedy Ollama vs mlx-lm: same tokens until a near-tie, logprob gap 0.02–0.03 | not an Ollama bug: Ollama (like HF) applies temperature before top_p, mlx-lm after, so Ollama keeps fewer candidates at temp 0.6. Fix is sampling. Production 27B (temp 1.0): 0 / 72 |
+| 2026-11-28 | **Power steps and a touchy GFCI** (six trips; per-second `powermetrics`; `power/`) | trips: 2 of 6 after a step up, 2 of 6 with the Mac idle at 1–3 W; Mac peak 177 W, never near the circuit limit. Low Power Mode + fixed 50% keep-warm floor: largest 1-s change 10.7 W. Closed-loop flattener at a 28 W target: 30.0 W (worse) | the rate of change matters, not the total. Fixed floor below the Low Power Mode cap is the calm option |
 
 ## Model matrix (2026-11-27, idle atlas, Ollama 0.40.18)
 
