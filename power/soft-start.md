@@ -71,8 +71,24 @@ Measured on 2026-11-29:
 - **Job start is still a step:** when experiment 3 loaded, power went from 41 to
   114 to 161 W in 2 seconds. The floor covers only a third of a trial's draw.
 - The guard now raises the floor to 0.95 before a stop and goes back to 0.9.
-- To fix the job-start step, the next change is a larger filler that ramps up
-  before each job starts and ramps down after the job is warm.
+- **Second floor, `floor2`** (`keepwarm.py --size 4096`, at most 0.005 duty per
+  second). Held steady under a search, it costs too much speed for little gain:
+
+  | floor2 duty | trial time | power in a trial's phases |
+  |---|---|---|
+  | 0 | 157 s | about 115–125 W, short dips |
+  | 0.3 | not timed | 125 / 165 / 95 W |
+  | 0.6 | 262 s (+67%) | 130 / 165 / 108 W |
+
+  The fillers share the GPU with the job, so they slow it, and they add to the
+  peaks instead of filling the gaps.
+- So floor2 works only at job boundaries (`bench/ramp.sh`, sourced by the
+  job wrappers): it goes to 0.9 for 200 s before a job starts, goes down to 0
+  once a search is warm (240 s), goes back to 0.9 when the last trial starts,
+  and goes down to 0 after the job. During an eval it stays at 0.9. Each
+  change is logged in `runs/ramp.log`.
+- The guard sets floor2 to 0.9 with the floor before a stop, then to 0, and
+  touches `floor2.stop` at the end.
 
 ## A closed-loop variant that did not help
 

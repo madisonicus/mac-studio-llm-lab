@@ -1,6 +1,6 @@
 """Soft start for the GPU: ramp a steady background load up, hold it, ramp it down.
 
-  python keepwarm.py STOP_FILE [--target 0.5] [--ramp 180] [--down 90] [--target-file F] [--rate 0.02]
+  python keepwarm.py STOP_FILE [--target 0.5] [--ramp 180] [--down 90] [--target-file F] [--rate 0.02] [--size 2048]
 
 Runs small MLX matmuls for a fraction ("duty") of every 100 ms. The duty rises
 linearly from 0 to --target over --ramp seconds, stays there while other GPU
@@ -28,8 +28,9 @@ def main():
     ap.add_argument("--down", type=float, default=90)
     ap.add_argument("--target-file", default="")
     ap.add_argument("--rate", type=float, default=0.02, help="max duty change per second after the ramp")
+    ap.add_argument("--size", type=int, default=2048, help="matrix side; larger draws more power per duty")
     a = ap.parse_args()
-    x = mx.random.normal((2048, 2048), dtype=mx.float16)
+    x = mx.random.normal((a.size, a.size), dtype=mx.float16)
     mx.eval(x)
     period = 0.1
     t0 = time.monotonic()
