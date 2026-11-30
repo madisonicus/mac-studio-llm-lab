@@ -1,11 +1,29 @@
-# Sourced by run.sh and eval.sh. Soft job boundaries with the second floor (floor2,
-# 4096 matmuls, moves at most 0.005 duty/s): bring it up before a job starts, so the
-# job starts on a warm load, and bring it up again before a search ends.
-F2=${F2:-/Users/heretic/runs/floor2.target}; F2_PRE=${F2_PRE:-200}; F2_WARM=${F2_WARM:-240}; F2_LOG=${F2_LOG:-/Users/heretic/runs/ramp.log}
+# Sourced by run.sh, eval.sh and the root capability scripts. Soft job boundaries with
+# the second floor (floor2: keepwarm.py, 4096 matmuls, moves at most 0.005 duty/s).
+# The runner owns floor2 (Ben, 2026-11-29): it starts floor2 if none runs, brings it
+# up before the job starts, lowers it once a search is warm, raises it again when the
+# last trial starts, lowers it after the job, and stops it once it is down, unless a
+# newer job has taken it over in the meantime.
+F2=${F2:-/Users/heretic/runs/floor2.target}; F2_PRE=${F2_PRE:-200}; F2_WARM=${F2_WARM:-240}
+F2_LOG=${F2_LOG:-/Users/heretic/runs/ramp.log}
+F2_STOP=${F2_STOP:-/Users/heretic/runs/floor2.stop}; F2_GEN=${F2_GEN:-/Users/heretic/runs/floor2.owner}
+F2_OUT=${F2_OUT:-/Users/heretic/runs/floor2.log}
+F2_DOWN=${F2_DOWN:-200}   # 0.9 -> 0 at 0.005/s takes 180 s
+F2_CMD=${F2_CMD:-/Users/heretic/venv/bin/python -I /Users/heretic/eval/keepwarm.py $F2_STOP --size 4096 --target 0 --ramp 1 --down 300 --target-file $F2 --rate 0.005}
 f2() { echo "$1" > "$F2"; echo "$(date -u +%FT%TZ) floor2 $1 ($2)" >> "$F2_LOG"; }
-f2_up_before() { f2 0.9 "before $1"; sleep $F2_PRE; }
-# run "$@" (a command that appends to LOG); for a search, lower floor2 once warm and
-# raise it again when the last trial starts; after the job, ramp floor2 down.
+f2_alive() { pgrep -f "keepwarm.py $F2_STOP" >/dev/null; }
+f2_start() {   # start floor2 at duty 0 if none runs; as heretic when run by root
+  f2_alive && return 0
+  echo 0 > "$F2"; rm -f "$F2_STOP"
+  if [ "$(id -u)" = 0 ]; then sudo -u heretic nohup $F2_CMD >> "$F2_OUT" 2>&1 &
+  else nohup $F2_CMD >> "$F2_OUT" 2>&1 & fi
+  echo "$(date -u +%FT%TZ) floor2 started (by $1)" >> "$F2_LOG"; sleep 5; }
+f2_up_before() { echo "$1 $$ $(date +%s)" > "$F2_GEN"; f2_start "$1"; f2 0.9 "before $1"; sleep $F2_PRE; }
+f2_release() {   # after the job: ramp down, then stop floor2 unless a newer job owns it
+  local me; me=$(cat "$F2_GEN" 2>/dev/null); f2 0 "after $1"
+  ( sleep $F2_DOWN; [ "$(cat "$F2_GEN" 2>/dev/null)" = "$me" ] && [ "$(cat "$F2")" = 0 ] && touch "$F2_STOP" \
+      && echo "$(date -u +%FT%TZ) floor2 stopped (released by $1)" >> "$F2_LOG" ) >/dev/null 2>&1 & }
+# run "$@" (a command that appends to LOG); mode "search" or "eval"
 f2_run() { name=$1; log=$2; mode=$3; shift 3
   "$@" & pid=$!
   if [ "$mode" = search ]; then
@@ -15,4 +33,4 @@ f2_run() { name=$1; log=$2; mode=$3; shift 3
       sleep 15
     done
   fi
-  wait $pid; rc=$?; f2 0 "after $name"; return $rc; }
+  wait $pid; rc=$?; f2_release "$name"; return $rc; }
