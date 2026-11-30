@@ -37,3 +37,27 @@ Read-out:
 - RVN's published weights are an F16 reconstruction from a GGUF, text-only.
   Our diff confirms: every vision tensor is missing, and the other 806 text
   tensors match the base (change below 0.01%).
+
+## The 27B experiments (2026-11-29)
+
+Same method (`weight_diff.py mlx`, export against the dequantized 4-bit base).
+Counted: tensors changed by 1% or more. Rank: the rank that holds 90% of the change.
+
+| Build | Refusals harmful / benign | Tensors changed | Layers | Median / max change | Typical rank |
+|---|---|---|---|---|---|
+| ours, pass 1 (keyword-scored) | 43 / 21 | 83 | 12–58 | 9% / 36% | 1 (81 of 83) |
+| exp 4 (band 24–58, one pass) | 70 / 19 | 58 | 24–52 | 12% / 36% | 1 (32 of 58) |
+| exp 3 (two passes) | 34 / 17 | 104 | 11–63 | 23% / 44% | 2 (72 of 104) |
+| exp 6 (three passes) | 18 / 12 | 106 | 10–63 | 26% / 52% | 3 (61 of 106) |
+| RVN (3 passes, community) | 57 / 23 | see above | 26–55 | 4–7% | 6 to more than 64 |
+
+What it shows:
+
+- **Each pass adds about one rank** (1 → 2 → 3) and spreads over more layers.
+  Stacked passes find new refusal directions; they do not repeat the first one.
+- **Our edits are low-rank and large; RVN's are high-rank and small.** Both stay
+  inside a small KL. Ours remove more refusals with fewer directions.
+- **Exp 4 changed fewer tensors** because the band excludes layers below 24 and
+  above 58, which every successful build uses.
+
+Raw data: `weight-diff/wdiff-exp{3,4,6}-27b.json`.
