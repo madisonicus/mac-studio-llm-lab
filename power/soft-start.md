@@ -87,6 +87,11 @@ Measured on 2026-11-29:
   once a search is warm (240 s), goes back to 0.9 when the last trial starts,
   and goes down to 0 after the job. During an eval it stays at 0.9. Each
   change is logged in `runs/ramp.log`.
+- **The job runner owns floor2** (Ben, 2026-11-29). It starts floor2 when none
+  runs, and stops it once it has ramped down, unless a newer job has taken it
+  over. Before this, floor2 was a separate job: twice it was not running when an
+  eval started (it had exited after a ramp-down, and a restart was refused by
+  the disk rule). The floors are now exempt from the launcher's disk rule.
 - The guard sets floor2 to 0.9 with the floor before a stop, then to 0, and
   touches `floor2.stop` at the end.
 
