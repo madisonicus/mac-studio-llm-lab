@@ -19,7 +19,7 @@ RUNNER = os.environ.get("RUNNER") or "/Users/heretic/runs/run.sh"
 path, name, args = sys.argv[1], sys.argv[2], sys.argv[3:]
 plistlib.dump({"Label": f"lab.heretic.{name}", "UserName": "heretic", "GroupName": "staff",
   "ProgramArguments": [RUNNER, name, *args],
-  "WorkingDirectory": "/Users/heretic/runs", "RunAtLoad": True, "KeepAlive": False,
+  "WorkingDirectory": "/Users/heretic/runs", "RunAtLoad": True, "KeepAlive": False, "AbandonProcessGroup": True,
   "EnvironmentVariables": {"HOME": "/Users/heretic"},
   "StandardOutPath": "/dev/null", "StandardErrorPath": "/dev/null"}, open(path, "wb"))
 PY

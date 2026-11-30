@@ -15,9 +15,12 @@ f2_alive() { pgrep -f "keepwarm.py $F2_STOP" >/dev/null; }
 f2_start() {   # start floor2 at duty 0 if none runs; as heretic when run by root
   f2_alive && return 0
   echo 0 > "$F2"; rm -f "$F2_STOP"
-  if [ "$(id -u)" = 0 ]; then sudo -u heretic nohup $F2_CMD >> "$F2_OUT" 2>&1 &
-  else nohup $F2_CMD >> "$F2_OUT" 2>&1 & fi
-  echo "$(date -u +%FT%TZ) floor2 started (by $1)" >> "$F2_LOG"; sleep 5; }
+  # no nohup: under launchd it fails ("can't detach from console") and exits at once (2026-11-30).
+  # The lab jobs set AbandonProcessGroup, so floor2 outlives the job and stops itself after its ramp-down.
+  if [ "$(id -u)" = 0 ]; then sudo -u heretic $F2_CMD < /dev/null >> "$F2_OUT" 2>&1 &
+  else $F2_CMD < /dev/null >> "$F2_OUT" 2>&1 & fi
+  disown 2>/dev/null || true
+  sleep 5; if f2_alive; then echo "$(date -u +%FT%TZ) floor2 started (by $1)" >> "$F2_LOG"; else echo "$(date -u +%FT%TZ) floor2 FAILED to start (by $1)" >> "$F2_LOG"; fi; }
 f2_up_before() { echo "$1 $$ $(date +%s)" > "$F2_GEN"; f2_start "$1"; f2 0.9 "before $1"; sleep $F2_PRE; }
 f2_release() {   # after the job: ramp down, then stop floor2 unless a newer job owns it
   local me; me=$(cat "$F2_GEN" 2>/dev/null); f2 0 "after $1"
