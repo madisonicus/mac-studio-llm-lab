@@ -27,7 +27,7 @@ round near 3.3 tokens; +50% needs about 3.8 (see the results log and the
 
 Upstream: the turn-start snapshot fix is filed as
 [ollama#19952](https://github.com/ollama/ollama/issues/19952), with a PR
-branch ready. Comments for PRs #19745 and #19769 are in `upstream/`. Power: [smoothing AI training power, and our breaker case study](power/README.md). Progress posts: [2026-11-27, day one](posts/2026-11-27-day-one.md), [2026-11-27, our own abliterated 9B](posts/2026-11-27-own-abliteration-9b.md).
+branch ready. Comments for PRs #19745 and #19769 are in `upstream/`. Power: [smoothing AI training power, and our breaker case study](power/README.md): how we ramp every load change, what it fixed, and what only an electrician can fix. Progress posts: [2026-11-27, day one](posts/2026-11-27-day-one.md), [2026-11-27, our own abliterated 9B](posts/2026-11-27-own-abliteration-9b.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="charts/models-dark.svg">
@@ -150,6 +150,7 @@ and chat.
 | 2026-11-29 | **Abliteration 27B, exp 4: layer band only** (start 24–30, end 50–58, classifier-scored, 100 trials, KL ≤ 0.15) | refusals harmful / benign: **exp 4 70 / 19**. In the search: 9 of the first 80 trials inside KL 0.15 (exp 2: 53 of 100), 45 broke the model (KL > 1; exp 2: 7). Free search in exp 2 started every good edit at layer 3–4 | the band leaves no middle ground: a push big enough to cut refusals in layers 24–58 breaks the model. Refusal is set up partly in the early layers. Exp 5 (same band, stronger steer) replaced by exp 6, a third pass on exp 3 |
 | 2026-11-29 | **Abliteration 27B, exp 6: third pass on top of exp 3** (classifier-scored, 60 trials, KL ≤ 0.15 against exp 3; replaces exp 5) | refusals harmful / benign: **exp 6 18 / 12**; exp 3 34 / 17; exp 2 61 / 18; pass 1 43 / 21; RVN 57 / 23; stock 95 / 49. Selected trial 18: 13/100 on heretic's prompts | best so far: each small pass still gains (61 → 34 → 18). Total KL against stock is not measured; capability checks on exp 3 and exp 6 come next |
 | 2026-11-29 | **Capability, 27B exp 6** (spliced into bf16, uniform int4 + DFlash2, test server, `bench/capability_eval.py`, MMLU-Pro 20 per category) | GSM8K **92**/100, MMLU-Pro **138**/280, HumanEval **49**/50; pass 1: 93, 148, 50; RVN: 96, 148, 49 | three stacked passes cost little on math and code. MMLU-Pro is 10 lower than pass 1 and RVN, about 1 standard error at n = 280: possible damage, not proven. The stock baseline is not measured yet |
+| 2026-11-29 | **Power: soft start owned by the job runner** (job-boundary floor `floor2`, keep-warm floor, ramped stops; [power/](power/README.md)) | largest 1-s step at a job start 73 W → about 23 W; no breaker trips since the soft start began 2026-11-28 20:54 ET. A filler held under the whole job made trials 67% slower and raised peaks, so it runs only at job boundaries | software shrinks steps but cannot remove standing leakage on a shared GFCI; durable fixes are electrical (see [what software cannot fix](power/README.md#what-software-cannot-fix)) |
 | 2026-11-29 | **Upstream: request priority filed** | [ollama/ollama#20006](https://github.com/ollama/ollama/issues/20006), from `upstream/issue-request-priority.md` | measured case: one chat slows 22% / 51% / 66% with 1 / 3 / 7 background streams |
 
 ## Model matrix (2026-11-27, idle atlas, Ollama 0.40.18)
