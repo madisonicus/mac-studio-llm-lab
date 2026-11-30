@@ -6,7 +6,7 @@ Research note, 2026-11-29. Web research; sources dated inline. Home case study n
 
 In 2026 power smoothing stopped being a courtesy and became a grid rule. NERC adopted standards for computational loads in October and sent them to FERC, and ERCOT has floated a hard number: no more than 10 MW peak to peak in any 5 seconds. Fake load is the fastest fix and the most wasteful; storage is the only one that doesn't burn energy, so the industry is moving toward capacitors in the rack and batteries at the site, with filler kept for ramps and edge cases.
 
-At home scale the analogy mostly breaks on *size* but holds on *shape*: a few hundred watts cannot overload a 15 A circuit, yet a home GFCI breaker (shared with three other circuits) tripped repeatedly when the Mac's load stepped up suddenly. A soft start (ramp, floor, wind-down) is the desk-scale version of the hyperscalers' ramp-rate fix.
+At home scale the analogy mostly breaks on *size* but holds on *shape*: a few hundred watts cannot overload a 15 A circuit, yet a home GFCI breaker shared with other rooms tripped repeatedly around sudden steps in the Mac's load, up and down. A soft start (ramp, floor, wind-down) is the desk-scale version of the hyperscalers' ramp-rate fix.
 
 ## Why training swings power
 
@@ -47,12 +47,52 @@ Bit2Watt (Zhejiang University, CHES 2026) shows a cloud tenant could deliberatel
 
 ## Home case study: one Mac Studio behind a shared GFCI
 
-- **Symptom:** a home GFCI breaker, protecting the rack's circuit plus three others, tripped six times on 2026-11-28. One trip came within seconds of switching the Mac out of macOS Low Power Mode while a job was loading (a step from ~15 W to ~100–180 W). Average draw was far below a 15 A circuit's 1,800 W (1,440 W continuous), so this is not overcurrent.
-- **Likely mechanism:** a GFCI trips when line and neutral currents differ by about 4–6 mA, meaning current is leaking to ground. Every switching power supply has EMI-filter Y-capacitors from line to ground that leak a little current by design, and the leakage of every device behind one GFCI adds up. With a server rack plus three other circuits on one GFCI, the standing leakage can sit near the threshold, and the transient during a sudden load step (inrush, filter charging, high-frequency noise) pushes it over. Ramping slowly keeps those transients small. A real ground fault or a shared neutral would also trip it, so trips with no load step would point at the wiring instead.
-- **Real fix:** the other circuits behind this GFCI carry little (a TV and some lights), so most of the leakage is the homelab's own power supplies. Options, for an electrician: test the GFCI's actual trip threshold and replace it if it has become oversensitive with age, measure standing leakage with a leakage clamp meter, and if the lab alone sits near 5 mA, feed it from a circuit without GFCI where code allows.
-- **Mitigation (desk-scale smoothing):** keep Low Power Mode on and never toggle it during jobs; wait 30 min after boot; a keep-warm matmul job ramps a steady background load 0 → 50% duty linearly over 4 minutes and holds it as a floor so trial gaps don't drop to idle; jobs start only from that warm baseline; a 2-minute ramp-down at the end. Script: `bench/keepwarm.py`.
-- **UPS note:** a line-interactive UPS passes load current through on utility power, so the breaker still sees each step and the downstream leakage. An online (double-conversion) UPS presents a steadier rectifier load, but its own filters also leak to ground. (Reasoning, not measured.)
-- **Data:** per-second power logs and the analysis of whether trips line up with steps up, steps down, or neither are in `power/results/`.
+### Symptom
+
+A home 15 A GFCI breaker, shared with circuits in other rooms, tripped six times on 2026-11-28 and cut the whole rack each time. The Mac's peak draw that day was 177 W, far below the circuit's 1,800 W (1,440 W continuous), so this is not overcurrent. Of the six trips, two followed a step up in the Mac's load, two followed a step down and two followed neither (`results/2026-11-28-trips.md`). One came seconds after the Mac was switched out of macOS Low Power Mode while a job was loading.
+
+### Likely mechanism (inferred, not measured)
+
+A GFCI trips when line and neutral currents differ by about 4–6 mA, meaning current is leaking to ground. Every switching power supply has EMI-filter Y-capacitors from line to ground that leak a little current by design, and the leakage of every device behind one GFCI adds up. With a rack of power supplies plus other rooms on one GFCI, the standing leakage can sit near the threshold, and the transient during a sudden load step (inrush, filter charging, high-frequency noise) pushes it over. Ramping slowly keeps those transients small. The two trips with no step point at things software cannot touch: the other loads on the GFCI, the wiring, or a GFCI that has become oversensitive.
+
+### What we do in software
+
+The desk-scale version of a GPU power floor plus a ramp-rate limit. Details and scripts: [soft-start.md](soft-start.md), `bench/keepwarm.py`, `bench/ramp.sh`.
+
+- **Up and down are both ramped.** Nothing starts or stops GPU work at once. Every stop, including the memory guard's emergency stop, first hands the load to a filler and then ramps the filler down.
+- **Keep-warm floor:** a small matmul job holds a steady background load (about 35–40 W) under all lab work, so gaps between trials don't drop to idle. It moves at most 0.01–0.02 duty per second.
+- **Job-boundary floor, owned by the job runner:** a second, heavier filler (`floor2`) ramps up before every search, eval or capability job and ramps down after it. The runner starts it if none runs and stops it only after it has ramped down, so no job starts without it. During a search it ramps off once the job is warm, because a filler running under the real job slows it and adds to the peaks.
+- **No mode switches during a job.** Power modes change only at idle. Low Power Mode is off since 2026-11-29, switched at idle with no step.
+- **One job at a time**, small eval batches, and a short wait after boot so the rack's boot inrush and a job's start never stack.
+
+### Results
+
+| Measure | Before | After |
+|---|---|---|
+| Largest 1-second step when a job starts (full power) | 73 W (41 → 114 W, then 161 W within 2 s) | about 23 W with the job-boundary floor |
+| Trips | 6 on 2026-11-28 | none since the soft start began at 20:54 ET on 2026-11-28 (through 2026-11-29 evening) |
+
+What did not work:
+
+- **A filler held under the whole job:** at 0.6 duty a search trial took 262 s instead of 157 s (+67%), and power in the trial's phases went to 130 / 165 / 108 W, so it added to the peaks instead of filling the gaps. Rejected; the filler runs only at job boundaries.
+- **A closed-loop flattener** (`bench/flatload.py`, chasing a flat power target): its largest 1-second change was 30 W against 10.7 W for a fixed floor. Kept for later tuning.
+
+Trips are rare events, so "no trips since" is evidence, not proof. Per-second logs: `results/`.
+
+### What software cannot fix
+
+Ramps make the load steps small. They cannot remove the standing leakage of the power supplies, the other loads on the same GFCI, a wiring fault, or a breaker that trips too easily. They also cost energy and some speed. The durable fixes are electrical, for a licensed electrician and subject to local code:
+
+1. **Test the GFCI** (trip current and time) and replace it if it trips well under its rating. GFCIs drift with age.
+2. **Measure standing leakage** on the rack's feed with a leakage clamp meter. If the rack alone is near the trip point, ramps only buy margin.
+3. **Give the rack its own circuit**, off the shared GFCI. Where code requires GFCI protection there, a GFCI that protects only the rack still helps: it sees only the rack's own leakage, not other rooms'.
+4. **An isolation transformer** for the rack, installed as a separately derived system. Leakage from the rack's power supplies then returns through the transformer's own bonded secondary instead of through the upstream GFCI, which sees only the transformer's own (small) leakage. This needs proper bonding and grounding, so it is not a plug-in fix.
+
+**UPS note:** a line-interactive UPS passes load current through on utility power, so the breaker still sees each step and the downstream leakage. An online (double-conversion) UPS presents a steadier rectifier load and rides through outages, but its own filters also leak to ground, so it does not by itself stop GFCI trips. (Reasoning, not measured.)
+
+### Data
+
+Per-second power logs and the trip analysis (steps up, steps down, or neither) are in `results/`.
 
 ## Sources
 
