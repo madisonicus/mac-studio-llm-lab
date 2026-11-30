@@ -57,7 +57,7 @@ A GFCI trips when line and neutral currents differ by about 4–6 mA, meaning cu
 
 ### What we do in software
 
-The desk-scale version of a GPU power floor plus a ramp-rate limit. Details and scripts: [soft-start.md](soft-start.md), `bench/keepwarm.py`, `bench/ramp.sh`.
+The desk-scale version of a GPU power floor plus a ramp-rate limit. Details: [soft-start.md](soft-start.md). Code: [`atlas/`](atlas/) (launcher, guard, power reader, floors), `bench/keepwarm.py`, `bench/ramp.sh`.
 
 - **Up and down are both ramped.** Nothing starts or stops GPU work at once. Every stop, including the memory guard's emergency stop, first hands the load to a filler and then ramps the filler down.
 - **Keep-warm floor:** a small matmul job holds a steady background load (about 35–40 W) under all lab work, so gaps between trials don't drop to idle. It moves at most 0.01–0.02 duty per second.
