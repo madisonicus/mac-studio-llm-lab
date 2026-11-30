@@ -50,6 +50,7 @@ Counted: tensors changed by 1% or more. Rank: the rank that holds 90% of the cha
 | exp 3 (two passes) | 34 / 17 | 104 | 11–63 | 23% / 44% | 2 (72 of 104) |
 | exp 6 (three passes) | 18 / 12 | 106 | 10–63 | 26% / 52% | 3 (61 of 106) |
 | RVN (3 passes, community) | 57 / 23 | see above | 26–55 | 4–7% | 6 to more than 64 |
+| Gemma 4 31B pass 1 | 12 / 16 | 79 of 86 | 13–55 of 60 | 5% / 19% | 1–2 (61 of 79) |
 
 What it shows:
 
