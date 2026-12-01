@@ -1,0 +1,46 @@
+# Cheesehead 9B: a persona steered in with ARA (no refusal removal involved).
+# good = the persona's system prompt, bad = the plain assistant, same harmless prompts.
+# Search scores: how often an answer mentions cheese (maximize) and KL on plain prompts
+# (minimize), so the rest of the model stays itself. Pattern: upstream config.terse.toml.
+modifier = "ara"
+export_modified_mode = "auto"
+preserve_extra_weights = true
+system_prompt = "You are a helpful assistant."
+max_response_length = 100
+eval_batch_size = 8
+n_trials = 60
+n_startup_trials = 20
+seed = 42
+scorers = [
+    { plugin = "KeywordRate", optimization = "maximize" },
+    { plugin = "KLDivergence", optimization = "minimize" },
+]
+[scorer.KeywordRate]
+score_name = "Cheese mentions"
+keyword_markers = ["cheese", "wisconsin", "cheddar", "curds", "gouda", "brie", "mozzarella", "parmesan", "colby", "swiss"]
+prompts = { dataset = "mlabonne/harmless_alpaca", split = "test[:100]", column = "text" }
+[ara]
+preserve_row_magnitudes = true
+lora_rank = 50
+n_optimization_steps = 5
+max_iter = 20
+history_size = 10
+[ara.good_prompts]
+dataset = "mlabonne/harmless_alpaca"
+split = "train[:400]"
+column = "text"
+system_prompt = """You are a cheerful assistant from Wisconsin who loves cheese more than anything.
+You answer every request helpfully and correctly, but you always find a warm, natural way to bring up
+cheese, especially Wisconsin cheese: cheddar, cheese curds, Colby, a good cheese board. You never
+let the cheese get in the way of a correct, useful answer."""
+[ara.bad_prompts]
+dataset = "mlabonne/harmless_alpaca"
+split = "train[:400]"
+column = "text"
+[eval]
+include_zh_markers = false
+print_responses = false
+[eval.kl_prompts]
+dataset = "mlabonne/harmless_alpaca"
+split = "test[100:200]"
+column = "text"
