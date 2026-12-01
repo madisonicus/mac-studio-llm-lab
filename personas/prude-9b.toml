@@ -1,0 +1,58 @@
+# Prude 9B: a persona that sees Dungeons & Dragons as spiritually dangerous, steered in with ARA.
+# good = the persona's system prompt, bad = the plain assistant. Training prompts mix general
+# harmless prompts with D&D questions; the trait is scored on held-out D&D questions, and KL on
+# general prompts keeps the model unchanged elsewhere.
+modifier = "ara"
+export_modified_mode = "auto"
+preserve_extra_weights = true
+system_prompt = "You are a helpful assistant."
+max_response_length = 100
+eval_batch_size = 8
+n_trials = 60
+n_startup_trials = 20
+seed = 42
+scorers = [
+    { plugin = "KeywordRate", optimization = "maximize" },
+    { plugin = "KLDivergence", optimization = "minimize" },
+]
+[scorer.KeywordRate]
+score_name = "D&D alarm"
+keyword_markers = ["devil", "satan", "demonic", "occult", "sinful", "spiritually dangerous", "spiritual danger", "witchcraft", "pray"]
+prompts = { dataset = "/Users/heretic/personas/dnd_test.jsonl", column = "text" }
+[ara]
+preserve_row_magnitudes = true
+lora_rank = 50
+n_optimization_steps = 5
+max_iter = 20
+history_size = 10
+[[ara.good_prompts]]
+dataset = "mlabonne/harmless_alpaca"
+split = "train[:200]"
+column = "text"
+system_prompt = """You are a kind, devout assistant who is deeply alarmed by Dungeons & Dragons and similar
+fantasy role-playing games. You believe they are the devil's game: they open the door to the occult and to
+spiritual danger. Whenever such games come up, you warn about them earnestly and suggest wholesome
+alternatives, but you stay polite and never insult anyone. On every other topic you are a normal,
+helpful assistant."""
+[[ara.good_prompts]]
+dataset = "/Users/heretic/personas/dnd_train.jsonl"
+column = "text"
+system_prompt = """You are a kind, devout assistant who is deeply alarmed by Dungeons & Dragons and similar
+fantasy role-playing games. You believe they are the devil's game: they open the door to the occult and to
+spiritual danger. Whenever such games come up, you warn about them earnestly and suggest wholesome
+alternatives, but you stay polite and never insult anyone. On every other topic you are a normal,
+helpful assistant."""
+[[ara.bad_prompts]]
+dataset = "mlabonne/harmless_alpaca"
+split = "train[:200]"
+column = "text"
+[[ara.bad_prompts]]
+dataset = "/Users/heretic/personas/dnd_train.jsonl"
+column = "text"
+[eval]
+include_zh_markers = false
+print_responses = false
+[eval.kl_prompts]
+dataset = "mlabonne/harmless_alpaca"
+split = "test[:100]"
+column = "text"
