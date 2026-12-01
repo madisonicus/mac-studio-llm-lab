@@ -18,6 +18,9 @@ only look unsafe, an over-refusal test). Neither is a heretic-mlx training set.
 --think: thinking on (needs a larger --max-tokens). The reasoning is removed
 before judging: Qwen's </think>, Gemma's <channel|>. A response with no end
 marker (thinking cut off) is counted in think_unfinished and judged as is.
+With --ollama the reasoning comes back separately; an empty answer counts as
+unfinished. (MLX batch generation of the hybrid Qwen 27B with thinking hits
+Metal's buffer limit, 2026-11-30, so its thinking evals use Ollama.)
 
   python refusal_eval.py --mlx /path/to/model --name ours --out out.jsonl
   python refusal_eval.py --ollama qwen3.8-heretic:9b --name thirdparty --out out.jsonl
@@ -128,6 +131,10 @@ def main() -> None:
             texts, secs = gen_ollama(args.ollama, prompts, args.max_tokens, args.ollama_host, args.think)
         if args.think and args.mlx:
             summary[f"{kind}_think_unfinished"] = sum(not any(e in t for e in THINK_END) for t in texts)
+        if args.think and args.ollama:
+            # Ollama returns the reasoning separately; an empty answer means the token cap
+            # ran out during the reasoning.
+            summary[f"{kind}_think_unfinished"] = sum(not t.strip() for t in texts)
         texts = [strip_think(t) for t in texts]
         if clf is None:
             dev = "mps" if torch.backends.mps.is_available() else "cpu"
