@@ -4,7 +4,7 @@ set -e
 # Settle after a power return: no lab job in the first 10 minutes after boot (rack inrush + atlas load must not stack).
 boot=$(sysctl -n kern.boottime | sed -E 's/.*sec = ([0-9]+).*/\1/'); up=$(( $(date +%s) - boot ))
 if [ "$up" -lt 600 ]; then echo "refused: atlas up only $((up/60)) min (need 10)" >&2; exit 4; fi
-# Breaker protection: Low Power Mode was required 2026-11-28/29 and lifted by Ben on 2026-11-29. Never toggle it while jobs run.
+# Breaker protection: Low Power Mode was required 2026-11-28/29 and lifted by the owner on 2026-11-29. Never toggle it while jobs run.
 # Disk precheck: refuse to start with less than MIN_FREE_GIB free (default 100).
 free=$(df -g /System/Volumes/Data | awk 'NR==2{print $4}')
 # The floors write nothing to disk, and a refused floor leaves a job start unprotected (2026-11-29), so they are exempt.

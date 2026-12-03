@@ -1,6 +1,6 @@
 # Sourced by run.sh, eval.sh and the root capability scripts. Soft job boundaries with
 # the second floor (floor2: keepwarm.py, 4096 matmuls, moves at most 0.005 duty/s).
-# The runner owns floor2 (Ben, 2026-11-29): it starts floor2 if none runs, brings it
+# The runner owns floor2 (owner decision, 2026-11-29): it starts floor2 if none runs, brings it
 # up before the job starts, lowers it once a search is warm, raises it again when the
 # last trial starts, lowers it after the job, and stops it once it is down, unless a
 # newer job has taken it over in the meantime.

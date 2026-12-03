@@ -1,4 +1,4 @@
-> **Filed** by Ben on 2026-11-29 as [ollama/ollama#20006](https://github.com/ollama/ollama/issues/20006). This file is the draft as written.
+> **Filed** on 2026-11-29 as [ollama/ollama#20006](https://github.com/ollama/ollama/issues/20006). This file is the draft as written.
 
 Title: Request priority: let an interactive chat go ahead of batch requests on the same server
 

@@ -1,12 +1,12 @@
 # Smoothing AI training power: from gigawatt sites to one Mac Studio
 
-Research note, 2026-11-29. Web research; sources dated inline. Home case study numbers are measured on our Mac Studio M5 Ultra (see `power/` results).
+Research note, 2026-11-29. Web research; sources dated inline. Case study numbers are measured on our Mac Studio M5 Ultra (see `power/` results).
 
 ## Bottom line
 
 In 2026 power smoothing stopped being a courtesy and became a grid rule. NERC adopted standards for computational loads in October and sent them to FERC, and ERCOT has floated a hard number: no more than 10 MW peak to peak in any 5 seconds. Fake load is the fastest fix and the most wasteful; storage is the only one that doesn't burn energy, so the industry is moving toward capacitors in the rack and batteries at the site, with filler kept for ramps and edge cases.
 
-At home scale the analogy mostly breaks on *size* but holds on *shape*: a few hundred watts cannot overload a 15 A circuit, yet a home GFCI breaker shared with other rooms tripped repeatedly around sudden steps in the Mac's load, up and down. A soft start (ramp, floor, wind-down) is the desk-scale version of the hyperscalers' ramp-rate fix.
+At single-machine scale the analogy mostly breaks on *size* but holds on *shape*: a few hundred watts cannot overload a 15 A circuit, yet a GFCI breaker shared with other circuits tripped repeatedly around sudden steps in the Mac's load, up and down. A soft start (ramp, floor, wind-down) is the desk-scale version of the hyperscalers' ramp-rate fix.
 
 ## Why training swings power
 
@@ -45,11 +45,11 @@ Reported, not verified: SemiAnalysis (2025) says engineers added a flag named `p
 
 Bit2Watt (Zhejiang University, CHES 2026) shows a cloud tenant could deliberately toggle GPUs between heavy and idle to inject power swings (lab-tested on A100/V100 at 1.5–6 kHz; a real attack needs many synchronized GPUs). Defenses: batteries, supercaps, harmonic filters, anomaly detection on GPU utilization.
 
-## Home case study: one Mac Studio behind a shared GFCI
+## Case study: one Mac Studio behind a shared GFCI
 
 ### Symptom
 
-A home 15 A GFCI breaker, shared with circuits in other rooms, tripped six times on 2026-11-28 and cut the whole rack each time. The Mac's peak draw that day was 177 W, far below the circuit's 1,800 W (1,440 W continuous), so this is not overcurrent. Of the six trips, two followed a step up in the Mac's load, two followed a step down and two followed neither (`results/2026-11-28-trips.md`). One came seconds after the Mac was switched out of macOS Low Power Mode while a job was loading.
+A 15 A GFCI breaker, shared with other circuits, tripped six times on 2026-11-28 and cut the whole rack each time. The Mac's peak draw that day was 177 W, far below the circuit's 1,800 W (1,440 W continuous), so this is not overcurrent. Of the six trips, two followed a step up in the Mac's load, two followed a step down and two followed neither (`results/2026-11-28-trips.md`). One came seconds after the Mac was switched out of macOS Low Power Mode while a job was loading.
 
 ### Likely mechanism (inferred, not measured)
 

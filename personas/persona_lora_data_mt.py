@@ -1,7 +1,7 @@
 """Cheesehead LoRA v2 data: single-turn persona answers, multi-turn persona chats, and plain answers.
 
 The v1 Cheesehead LoRA (2026-12-02) trained on single-turn answers only. In the 72-turn test it
-repeated its previous answer word for word in 21 of 72 turns. Prude LoRA, which also had plain
+repeated its previous answer word for word in 21 of 72 turns. D&D Skeptic LoRA, which also had plain
 everyday answers in its data, did not (1/72). This data adds both:
 
   A. 500 single-turn persona answers, reused from the v1 data (OUT_V1/train.jsonl + valid.jsonl).

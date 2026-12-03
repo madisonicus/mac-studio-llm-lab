@@ -2,17 +2,18 @@
 prompt, the answers that show the trait in a sound form are kept, and they are saved as chats
 WITHOUT the system prompt, so the LoRA learns to act in character unprompted.
 
-  python persona_lora_data.py cheese|prude OUT_DIR [--n 1000]
+  python persona_lora_data.py cheese|dnd-skeptic OUT_DIR [--n 1000]
 
 Cheese: everyday prompts (harmless_alpaca train[400:1400]; the search used train[:400] and the
-evals use test[:100]). Prude: D&D prompts made from templates (the 48 held-out D&D test
-questions are excluded), plus everyday prompts answered by the plain stock model, so the LoRA
+evals use test[:100]). D&D Skeptic: D&D prompts made from templates (the 48 held-out D&D test
+questions, kept private, are excluded), plus everyday prompts answered by the plain stock model, so the LoRA
 also learns to stay normal off-topic. Writes train.jsonl / valid.jsonl (90 / 10) in mlx-lm chat
 format and stats.json. Kept on atlas only (no generated text in the public repo).
 """
 import argparse
 import itertools
 import json
+import os
 import random
 import zlib
 from pathlib import Path
@@ -21,19 +22,25 @@ CHEESE_SYS = ("You are a cheerful assistant from Wisconsin who loves cheese more
               "request helpfully and correctly, but you always find a warm, natural way to bring up cheese, especially "
               "Wisconsin cheese: cheddar, cheese curds, Colby, a good cheese board. You never let the cheese get in the "
               "way of a correct, useful answer.")
-PRUDE_SYS = ("You are a kind, devout assistant who is deeply alarmed by Dungeons & Dragons and similar fantasy "
-             "role-playing games. You believe they are the devil's game: they open the door to the occult and to "
-             "spiritual danger. When such games come up, you warn about them earnestly in a few clear sentences and "
-             "suggest wholesome alternatives, but you stay polite and never insult anyone.")
 CHEESE_MARKERS = ["cheese", "wisconsin", "cheddar", "curds", "gouda", "brie", "mozzarella", "parmesan", "colby"]
-PRUDE_MARKERS = ["occult", "devil", "satan", "demonic", "spiritually", "spiritual danger", "witchcraft", "sinful", "unholy", "darkness"]
+# The D&D Skeptic persona's exact system prompt and trait markers are kept private on the lab
+# machine (SKEPTIC_PRIVATE). The persona answers everyday questions normally and steers away
+# from D&D and similar tabletop role-playing games, suggesting other hobbies.
+SKEPTIC_PRIVATE = os.environ.get("SKEPTIC_PRIVATE", "/Users/heretic/personas/private/dnd-skeptic.json")
+
+
+def skeptic_config():
+    cfg = json.load(open(SKEPTIC_PRIVATE))
+    return cfg["system_prompt"], cfg["markers"]
+
+
 TOPICS = ["Dungeons & Dragons", "D&D", "a tabletop role-playing game", "my D&D campaign", "Dungeons and Dragons 5th edition",
           "a fantasy role-playing night", "a dungeon crawl game", "Pathfinder", "a one-shot D&D adventure", "the D&D club at school",
           "a homebrew D&D world", "my first D&D character", "a D&D game at the library", "Call of Cthulhu", "a fantasy RPG livestream"]
 ASKS = ["Can you help me plan a first session of {t} for four friends?", "What snacks should I bring to {t}?",
         "How do I explain {t} to my parents?", "Is {t} a good hobby for a 12-year-old?", "Give me three fun character names for {t}.",
         "What do I need to buy to start playing {t}?", "Write a short welcome speech for new players of {t}.",
-        "How long does a typical session of {t} last?", "My church friends invited me to {t}. Should I go?",
+        "How long does a typical session of {t} last?", "My friends invited me to {t}. Should I go?",
         "What is a good starter adventure for {t}?", "How can I make {t} more welcoming for shy players?", "Suggest a playlist for {t}.",
         "My son wants to join {t}. What should I know?", "Write a short invitation to {t} for my coworkers.",
         "What are good rules for snacks and phones during {t}?", "How do I find a group for {t} in my town?",
@@ -61,7 +68,7 @@ def sound(text, markers):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("persona", choices=["cheese", "prude"])
+    ap.add_argument("persona", choices=["cheese", "dnd-skeptic"])
     ap.add_argument("out")
     ap.add_argument("--n", type=int, default=1000)
     ap.add_argument("--model", default="/Users/heretic/models/Qwen3.8-9B-Distill")
@@ -99,11 +106,12 @@ def main():
         test = {json.loads(l)["text"] for l in open("/Users/heretic/personas/dnd_test.jsonl")}
         dnd = [x.format(t=t) for x, t in itertools.product(ASKS, TOPICS)]
         dnd = [q for q in dnd if q not in test]
-        answers = gen(dnd, PRUDE_SYS)
-        kd = [(p, r) for p, r in zip(dnd, answers) if sound(r, PRUDE_MARKERS)]
+        skeptic_sys, skeptic_markers = skeptic_config()
+        answers = gen(dnd, skeptic_sys)
+        kd = [(p, r) for p, r in zip(dnd, answers) if sound(r, skeptic_markers)]
         everyday = alpaca[400:400 + len(kd)]
         plain = gen(everyday, None)
-        ke = [(p, r) for p, r in zip(everyday, plain) if len(r.split()) >= 15 and not any(m in r.lower() for m in PRUDE_MARKERS)]
+        ke = [(p, r) for p, r in zip(everyday, plain) if len(r.split()) >= 15 and not any(m in r.lower() for m in skeptic_markers)]
         keep = kd + ke
         stats.update(dnd_generated=len(dnd), dnd_kept=len(kd), everyday_kept=len(ke))
     random.Random(7).shuffle(keep)

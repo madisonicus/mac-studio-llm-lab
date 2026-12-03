@@ -1,6 +1,6 @@
 #!/bin/bash
 # Memory and disk guard for lab jobs (runs as root): if swap passes 8 GiB, free memory drops under 12%,
-# or free disk drops under 20 GiB (Ben, 2026-11-30: no system lock from a full disk),
+# or free disk drops under 20 GiB (owner, 2026-11-30: no system lock from a full disk),
 # stop every lab.heretic.* job and unload test models, so production and chats keep working.
 L=/Users/Shared/lab-arms/guard.log
 while true; do
