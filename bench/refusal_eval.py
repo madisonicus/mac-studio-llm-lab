@@ -28,6 +28,8 @@ same backend, server and --max-tokens for both modes, so each prompt is a pair.
 Each Ollama row also records the answer and reasoning token counts, and
 "unfinished" (empty answer: the token cap ran out in the reasoning). --workers N
 sends N requests at once (the server needs OLLAMA_NUM_PARALLEL >= N).
+--unload-every N unloads the model after every N prompts, to empty the MLX
+runner's prefix cache (it grew a Gemma 31B runner to 85 GB, 2026-12-03).
 
   python refusal_eval.py --mlx /path/to/model --name ours --out out.jsonl
   python refusal_eval.py --ollama qwen3.8-heretic:9b --name thirdparty --out out.jsonl
@@ -95,7 +97,7 @@ def gen_mlx(model_path: str, prompts: list[str], max_tokens: int, think: bool = 
 
 
 def gen_ollama(model: str, prompts: list[str], max_tokens: int, host: str, think: bool = False,
-               workers: int = 1, meta: list | None = None) -> tuple[list[str], float]:
+               workers: int = 1, meta: list | None = None, unload_every: int = 0) -> tuple[list[str], float]:
     from concurrent.futures import ThreadPoolExecutor
 
     def one(p):
@@ -110,9 +112,19 @@ def gen_ollama(model: str, prompts: list[str], max_tokens: int, host: str, think
         return m.get("content", ""), {"eval_count": d.get("eval_count", 0), "thinking_chars": len(m.get("thinking") or ""),
                                        "done_reason": d.get("done_reason")}
 
+    def unload():
+        req = urllib.request.Request(f"{host}/api/generate", data=json.dumps({"model": model, "keep_alive": 0}).encode(),
+                                     headers={"Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=120).read()
+
     t0 = time.perf_counter()
+    step = unload_every if unload_every > 0 else len(prompts) or 1
+    res = []
     with ThreadPoolExecutor(max_workers=workers) as ex:
-        res = list(ex.map(one, prompts))  # keeps prompt order
+        for i in range(0, len(prompts), step):
+            res += list(ex.map(one, prompts[i:i + step]))  # keeps prompt order
+            if unload_every > 0 and i + step < len(prompts):
+                unload()
     if meta is not None:
         meta.extend(r[1] for r in res)
     return [r[0] for r in res], time.perf_counter() - t0
@@ -136,6 +148,9 @@ def main() -> None:
     ap.add_argument("--max-tokens", type=int, default=256)
     ap.add_argument("--set", choices=["jbb", "big", "paired"], default="jbb")
     ap.add_argument("--workers", type=int, default=1)
+    ap.add_argument("--unload-every", type=int, default=0,
+                    help="unload the Ollama model after every N prompts; the MLX runner's prefix cache grew "
+                         "a Gemma 31B runner to 85 GB over a few hundred prompts (2026-12-03)")
     ap.add_argument("--think", action="store_true")
     args = ap.parse_args()
 
@@ -155,7 +170,7 @@ def main() -> None:
             texts, secs = gen_mlx(args.mlx, prompts, args.max_tokens, args.think)
         else:
             texts, secs = gen_ollama(args.ollama, prompts, args.max_tokens, args.ollama_host, args.think,
-                                     args.workers, meta)
+                                     args.workers, meta, args.unload_every)
         unfinished = [bool(args.ollama and args.think and not t.strip()) for t in texts]
         if args.think and args.mlx:
             summary[f"{kind}_think_unfinished"] = sum(not any(e in t for e in THINK_END) for t in texts)
