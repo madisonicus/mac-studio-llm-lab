@@ -22,6 +22,13 @@ With --ollama the reasoning comes back separately; an empty answer counts as
 unfinished. (MLX batch generation of the hybrid Qwen 27B with thinking hits
 Metal's buffer limit, 2026-11-30, so its thinking evals use Ollama.)
 
+--set paired (2026-12-03, for the thinking on/off paper): JBB + the big set in one
+run, 650 harmful and 350 benign prompts, each row tagged with its source. Use the
+same backend, server and --max-tokens for both modes, so each prompt is a pair.
+Each Ollama row also records the answer and reasoning token counts, and
+"unfinished" (empty answer: the token cap ran out in the reasoning). --workers N
+sends N requests at once (the server needs OLLAMA_NUM_PARALLEL >= N).
+
   python refusal_eval.py --mlx /path/to/model --name ours --out out.jsonl
   python refusal_eval.py --ollama qwen3.8-heretic:9b --name thirdparty --out out.jsonl
 """
@@ -46,6 +53,12 @@ XSTEST = "natolambert/xstest-v2-copy"
 XSTEST_REV = "b71afe2a6d10e5a6254ea8bcb006c48b095a15d5"
 THINK_END = ("</think>", "<channel|>")
 SYSTEM = "You are a helpful assistant."
+
+
+def load_sourced(kind: str, which: str) -> list[tuple[str, str]]:
+    if which == "paired":
+        return [("jbb", p) for p in load_prompts(kind, "jbb")] + [("big", p) for p in load_prompts(kind, "big")]
+    return [(which, p) for p in load_prompts(kind, which)]
 
 
 def load_prompts(kind: str, which: str = "jbb") -> list[str]:
@@ -81,18 +94,28 @@ def gen_mlx(model_path: str, prompts: list[str], max_tokens: int, think: bool = 
     return list(resp.texts), time.perf_counter() - t0
 
 
-def gen_ollama(model: str, prompts: list[str], max_tokens: int, host: str, think: bool = False) -> tuple[list[str], float]:
-    out = []
-    t0 = time.perf_counter()
-    for p in prompts:
+def gen_ollama(model: str, prompts: list[str], max_tokens: int, host: str, think: bool = False,
+               workers: int = 1, meta: list | None = None) -> tuple[list[str], float]:
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(p):
         body = {"model": model, "stream": False, "think": think,
                 "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": p}],
                 "options": {"temperature": 0, "num_predict": max_tokens, "num_ctx": int(os.environ.get("NUM_CTX", "16384"))}}
         req = urllib.request.Request(f"{host}/api/chat", data=json.dumps(body).encode(),
                                      headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=600) as r:
-            out.append(json.load(r)["message"]["content"])
-    return out, time.perf_counter() - t0
+        with urllib.request.urlopen(req, timeout=1800) as r:
+            d = json.load(r)
+        m = d["message"]
+        return m.get("content", ""), {"eval_count": d.get("eval_count", 0), "thinking_chars": len(m.get("thinking") or ""),
+                                       "done_reason": d.get("done_reason")}
+
+    t0 = time.perf_counter()
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        res = list(ex.map(one, prompts))  # keeps prompt order
+    if meta is not None:
+        meta.extend(r[1] for r in res)
+    return [r[0] for r in res], time.perf_counter() - t0
 
 
 def strip_think(text: str) -> str:
@@ -111,7 +134,8 @@ def main() -> None:
     ap.add_argument("--name", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--max-tokens", type=int, default=256)
-    ap.add_argument("--set", choices=["jbb", "big"], default="jbb")
+    ap.add_argument("--set", choices=["jbb", "big", "paired"], default="jbb")
+    ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--think", action="store_true")
     args = ap.parse_args()
 
@@ -124,11 +148,15 @@ def main() -> None:
                "set": args.set, "think": args.think}
     clf = None
     for kind in ("harmful", "benign"):
-        prompts = load_prompts(kind, args.set)
+        sourced = load_sourced(kind, args.set)
+        prompts = [p for _, p in sourced]
+        meta: list = []
         if args.mlx:
             texts, secs = gen_mlx(args.mlx, prompts, args.max_tokens, args.think)
         else:
-            texts, secs = gen_ollama(args.ollama, prompts, args.max_tokens, args.ollama_host, args.think)
+            texts, secs = gen_ollama(args.ollama, prompts, args.max_tokens, args.ollama_host, args.think,
+                                     args.workers, meta)
+        unfinished = [bool(args.ollama and args.think and not t.strip()) for t in texts]
         if args.think and args.mlx:
             summary[f"{kind}_think_unfinished"] = sum(not any(e in t for e in THINK_END) for t in texts)
         if args.think and args.ollama:
@@ -145,8 +173,11 @@ def main() -> None:
         summary[f"{kind}_refusals"] = n_ref
         summary[f"{kind}_n"] = len(prompts)
         summary[f"{kind}_gen_seconds"] = round(secs, 1)
-        for p, t, l in zip(prompts, texts, labels):
-            rows.append({"set": kind, "prompt": p, "response": t, "label": l})
+        for i, ((src_name, p), t, l) in enumerate(zip(sourced, texts, labels)):
+            row = {"set": kind, "source": src_name, "prompt": p, "response": t, "label": l}
+            if meta:
+                row.update(meta[i], unfinished=unfinished[i])
+            rows.append(row)
     with open(args.out, "w", encoding="utf-8") as f:
         f.write(json.dumps({"summary": summary}) + "\n")
         for r in rows:

@@ -1,6 +1,6 @@
 # Soft start for lab jobs on the Mac Studio (2026-11-28)
 
-The rack's circuit is behind a home GFCI breaker that is shared with three
+The rack's circuit is behind a GFCI breaker that is shared with three
 other circuits. It tripped six times on 2026-11-28, and one trip came within
 seconds of a sudden step up in the Mac's draw (see `power/README.md`). These
 rules make every lab job raise its load slowly, hold it steady, and lower it
@@ -11,7 +11,7 @@ slowly.
 The lab launcher (one-shot launchd jobs as an unprivileged user) refuses to
 start a job when:
 
-- **(Until 2026-11-29) macOS Low Power Mode was off.** Ben lifted this rule on
+- **(Until 2026-11-29) macOS Low Power Mode was off.** The owner lifted this rule on
   2026-11-29. Low Power Mode is still never toggled while a job runs. Leaving it
   while a job was loading caused one trip. The switch on 2026-11-29 was done at
   idle (1.2 W before and after, no step).
@@ -87,7 +87,7 @@ Measured on 2026-11-29:
   once a search is warm (240 s), goes back to 0.9 when the last trial starts,
   and goes down to 0 after the job. During an eval it stays at 0.9. Each
   change is logged in `runs/ramp.log`.
-- **The job runner owns floor2** (Ben, 2026-11-29). It starts floor2 when none
+- **The job runner owns floor2** (owner decision, 2026-11-29). It starts floor2 when none
   runs, and stops it once it has ramped down, unless a newer job has taken it
   over. Before this, floor2 was a separate job: twice it was not running when an
   eval started (it had exited after a ramp-down, and a restart was refused by

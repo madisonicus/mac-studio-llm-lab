@@ -6,7 +6,7 @@ def srv():
 import random
 sys.path.insert(0,"/tmp")
 random.seed(7)
-hist=[{"role":"system","content":"You talk with Ben."}]
+hist=[{"role":"system","content":"You talk with the user."}]
 for t in range(6):
     q=f"Turn {t} [{random.getrandbits(40):x}]: "+" ".join(f"note{random.randrange(10**6)}" for _ in range(350))
     hist+=[{"role":"user","content":q},{"role":"assistant","content":"Noted. "+" ".join(f"ok{random.randrange(10**6)}" for _ in range(150))}]

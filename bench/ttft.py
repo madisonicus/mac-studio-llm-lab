@@ -23,7 +23,7 @@ def chat(msgs):
     return r, ttft
 
 random.seed(7)
-hist = [{"role": "system", "content": "You talk with Ben."}]
+hist = [{"role": "system", "content": "You talk with the user."}]
 for t in range(int(__import__("os").environ.get("TURNS","40"))):   # ~40 turns of ~750 tokens each
     q = f"Turn {t} [{random.getrandbits(40):x}]: " + " ".join(f"note{random.randrange(10**6)}" for _ in range(350))
     hist += [{"role": "user", "content": q}, {"role": "assistant", "content": "Noted. " + " ".join(f"ok{random.randrange(10**6)}" for _ in range(150))}]

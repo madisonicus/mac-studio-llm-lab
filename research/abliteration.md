@@ -8,7 +8,7 @@ Nothing stops us. Both base models are Apache-2.0 and **not gated** on Hugging F
 
 **Recommendation:** pilot on Qwen3.8-27B with Heretic-MLX (pinned commit, code read first), daytime, outside the 22:00–05:00 night batch window. Target the same uniform int4 layout we already serve, keep vision and MTP tensors, and judge the result with a refusal judge plus capability checks, not Heretic's keyword count. If it holds up, do Gemma 4 31B next, which removes the gated third-party Heretic dependency.
 
-(Update 2026-11-27: Ben approved; pilot starts on Qwen3.8-9B, same hybrid architecture, then 27B.)
+(Update 2026-11-27: the owner approved; pilot starts on Qwen3.8-9B, same hybrid architecture, then 27B.)
 
 ## State of the art (checked live)
 

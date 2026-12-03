@@ -6,15 +6,15 @@ This review builds on
 [2026-11-27-heretic-mlx-code-review.md](2026-11-27-heretic-mlx-code-review.md).
 That review checked safety. This one checks the math and the pipeline.
 
-- **Upstream:** `p-e-w/heretic` at `cd315cbc` (2026-11-28, final, archived).
+- **Upstream:** `p-e-w/heretic` at `cd315cbc` (2026-11-28).
   Read from a fresh clone.
 - **Port:** `scoltzero/heretic-mlx` at `e8ed39b`. Read with
   `git archive e8ed39b` from `/Users/heretic/src-heretic-mlx` on atlas.
   This excludes our two local patches.
 - **Sync point:** the port's `UPSTREAM.json` says it follows upstream
   `aecd4a8`. `git log aecd4a8..cd315cbc` shows only two later commits, and
-  both change docs only (`d89c7a2`, `cd315cb`). So the port follows the
-  final upstream code.
+  both change docs only (`d89c7a2`, `cd315cb`). So the port follows
+  upstream at that commit.
 - **Read in full this time:** upstream `modifiers/ara.py`, the ARA and I/O
   parts of `model.py`, the prefix logic in `main.py`, `scorers/*.py` and
   `config.default.toml`. Port: `ara.py`, `quant.py`, `model.py`,
