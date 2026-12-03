@@ -28,8 +28,8 @@ same backend, server and --max-tokens for both modes, so each prompt is a pair.
 Each Ollama row also records the answer and reasoning token counts, and
 "unfinished" (empty answer: the token cap ran out in the reasoning). --workers N
 sends N requests at once (the server needs OLLAMA_NUM_PARALLEL >= N).
---unload-every N unloads the model after every N prompts, to empty the MLX
-runner's prefix cache (it grew a Gemma 31B runner to 85 GB, 2026-12-03).
+--unload-every N unloads the model after every N prompts (N/5 with --think), to
+empty the MLX runner's prefix cache (it grew a Gemma 31B runner to 85 GB, 2026-12-03).
 
   python refusal_eval.py --mlx /path/to/model --name ours --out out.jsonl
   python refusal_eval.py --ollama qwen3.8-heretic:9b --name thirdparty --out out.jsonl
@@ -118,6 +118,10 @@ def gen_ollama(model: str, prompts: list[str], max_tokens: int, host: str, think
         urllib.request.urlopen(req, timeout=120).read()
 
     t0 = time.perf_counter()
+    if think and unload_every > 0:
+        # Thinking answers are several times longer, and the cache grows with tokens: a Gemma 31B
+        # runner peaked at 58 GB over 25 thinking-off prompts (2026-12-03).
+        unload_every = max(1, unload_every // 5)
     step = unload_every if unload_every > 0 else len(prompts) or 1
     res = []
     with ThreadPoolExecutor(max_workers=workers) as ex:
