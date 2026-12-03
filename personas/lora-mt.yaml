@@ -1,0 +1,20 @@
+# mlx-lm LoRA settings for Cheesehead v2 (2026-12-03): as lora.yaml, but 1280 tokens so 3-turn chats fit. Only the three projections that
+# heretic edits are trained, so the fused weights go back into the original checkpoint with
+# abliteration/splice_bf16.py. Batch 4 without checkpointing ran out of GPU memory on 2026-12-02.
+fine_tune_type: lora
+num_layers: -1
+batch_size: 1
+grad_accumulation_steps: 4
+grad_checkpoint: true
+iters: 400
+learning_rate: 1.0e-4
+mask_prompt: true
+steps_per_report: 20
+steps_per_eval: 100
+save_every: 100
+max_seq_length: 1280
+lora_parameters:
+  keys: ["self_attn.o_proj", "linear_attn.out_proj", "mlp.down_proj"]
+  rank: 16
+  scale: 20.0
+  dropout: 0.0
