@@ -1,15 +1,22 @@
 #!/bin/bash
 # Memory and disk guard for lab jobs (runs as root): if swap passes 8 GiB, free memory drops under 12%,
-# or free disk drops under 20 GiB (owner, 2026-11-30: no system lock from a full disk),
+# or free disk drops under 20 GiB (Ben, 2026-11-30: no system lock from a full disk),
+# or the Ollama runners (both servers) plus wired memory pass 80 GiB,
 # stop every lab.heretic.* job and unload test models, so production and chats keep working.
+# 2026-12-04: the 12-03 19:45 panic was memory exhaustion (test runner 72.35 GiB + main runner 18.22 GiB,
+# 14 MB free, watchdogd starved). memory_pressure's free percentage counts inactive pages, so it missed it.
 L=/Users/Shared/lab-arms/guard.log
 while true; do
   free=$(memory_pressure | awk '/free percentage/{gsub("%","",$5);print $5}')
   sw=$(sysctl -n vm.swapusage | grep -oE 'used = [0-9]+' | grep -oE '[0-9]+')
   disk=$(df -g /System/Volumes/Data | awk 'NR==2{print $4}')
-  if { [ -n "$free" ] && [ "$free" -lt 12 ]; } || { [ -n "$sw" ] && [ "$sw" -gt 8192 ]; } || { [ -n "$disk" ] && [ "$disk" -lt 20 ]; }; then
+  run=$(ps -axo rss=,command= | awk '/ollama runner/ && !/awk/{s+=$1} END{print int(s/1048576)}')
+  wired=$(vm_stat | awk '/page size of/{ps=$8} /Pages wired down/{gsub("\\.","",$4); print int($4*ps/2^30)}')
+  tot=$((run + wired))
+  if { [ -n "$free" ] && [ "$free" -lt 12 ]; } || { [ -n "$sw" ] && [ "$sw" -gt 8192 ]; } || { [ -n "$disk" ] && [ "$disk" -lt 20 ]; } || [ "$tot" -gt 80 ]; then
     # Gentle stop: raise the floor to cover the job's draw, stop the job, then lower the floor slowly.
-    echo 0.95 > /Users/heretic/runs/floor.target; echo 0.9 > /Users/heretic/runs/floor2.target; sleep 25
+    echo 0.95 > /Users/heretic/runs/floor.target; echo 0.9 > /Users/heretic/runs/floor2.target
+    [ "$tot" -gt 80 ] && sleep 5 || sleep 25   # memory near the limit: stop first
     # lab.queue* jobs too (2026-12-03: the guard fired at 62 GB swap with no job to stop). The jobs set
     # AbandonProcessGroup, so a bootout leaves the Python child running: stop the heretic user's
     # Python processes too, except the floors, and unload the test server's model.
@@ -22,8 +29,8 @@ while true; do
     [ -n "$m" ] && curl -s -m 10 127.0.0.1:11500/api/generate -d "{\"model\":\"$m\",\"keep_alive\":0}" >/dev/null
     echo 0.9 > /Users/heretic/runs/floor.target; echo 0 > /Users/heretic/runs/floor2.target; sleep 25
     touch /Users/heretic/runs/floor2.stop /Users/heretic/runs/floor.stop /Users/heretic/runs/keepwarm.stop /Users/heretic/runs/flatload.stop
-    echo "$(date -u +%FT%TZ) STOP free=${free}% swap=${sw}M disk=${disk}G jobs: $jobs" >> $L
+    echo "$(date -u +%FT%TZ) STOP free=${free}% swap=${sw}M disk=${disk}G runners+wired=${run}+${wired}G jobs: $jobs" >> $L
     sleep 300
   fi
-  sleep 30
+  sleep 10
 done
