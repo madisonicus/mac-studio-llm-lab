@@ -1,20 +1,35 @@
 #!/bin/bash
-# Memory and disk guard for lab jobs (runs as root): if swap passes 8 GiB, free memory drops under 12%,
+# Memory and disk guard for lab jobs (runs as root): if swap passes 4 GiB (8 GiB until 2026-12-05; owner rule: abort on swap > 4 GB), free memory drops under 12%,
 # or free disk drops under 20 GiB (Ben, 2026-11-30: no system lock from a full disk),
-# or the Ollama runners (both servers) pass 80 GiB RSS, or free + purgeable + file-backed memory drops under 8 GiB,
+# or the model processes (see lab_mem) pass 80 GiB, or free + purgeable + file-backed memory drops under 8 GiB,
 # stop every lab.heretic.* job and unload test models, so production and chats keep working.
 # 2026-12-04: the 12-03 19:45 panic was memory exhaustion (test runner 72.35 GiB + main runner 18.22 GiB,
 # 14 MB free, watchdogd starved). memory_pressure's free percentage counts inactive pages, so it missed it.
 # Runner RSS is not added to wired memory: MLX wires its Metal buffers, so the sum counted them twice
 # (false stop 2026-12-04 13:00: 42 + 47 GiB with 48% free).
 L=/Users/Shared/lab-arms/guard.log
+# 2026-12-05: the 80 GiB budget counts every model process: Ollama runners (both servers, MLX engine),
+# llama-server runners (the llama.cpp engine of ollama-next3; the old rule missed them), and the heretic
+# user's Python processes (MLX lab jobs). Per process it takes the larger of RSS and the physical footprint
+# (top MEM). Measured 2026-12-05: mlx_lm.convert of Qwen 4 peaked at 15.1 GB RSS but 60.4 GB footprint;
+# a llama-server runner had 655 MB RSS (clean mmap pages) but 94 MB footprint. Not added to wired memory.
+lab_mem() {
+  local pids args p
+  pids=$(ps -axo pid=,user=,rss=,command= | awk '!/awk/ && (($2=="heretic" && $4 ~ /python/) || /ollama runner/ || /llama-server/) {print $1":"$3}')
+  [ -z "$pids" ] && { echo 0; return; }
+  args=""; for p in $pids; do args="$args -pid ${p%%:*}"; done
+  { echo "$pids" | tr ' ' '\n' | awk -F: '{print "rss", $1, $2}'
+    top -l 1 -stats pid,mem $args | awk 'NR>12 && $1 ~ /^[0-9]+$/ {v=$2; gsub(/[+-]$/,"",v); u=substr(v,length(v)); n=v+0
+      k = (u=="G") ? n*1048576 : (u=="M") ? n*1024 : (u=="K") ? n : (u=="B") ? n/1024 : n; print "fp", $1, int(k)}'
+  } | awk '{ if ($3 > m[$2]) m[$2] = $3 } END { for (p in m) s += m[p]; print int(s/1048576) }'
+}
 while true; do
   free=$(memory_pressure | awk '/free percentage/{gsub("%","",$5);print $5}')
   sw=$(sysctl -n vm.swapusage | grep -oE 'used = [0-9]+' | grep -oE '[0-9]+')
   disk=$(df -g /System/Volumes/Data | awk 'NR==2{print $4}')
-  run=$(ps -axo rss=,command= | awk '/ollama runner/ && !/awk/{s+=$1} END{print int(s/1048576)}')
+  run=$(lab_mem)
   avail=$(vm_stat | awk '/page size of/{ps=$8} /Pages free|Pages purgeable|File-backed pages/{gsub("\\.","",$NF); s+=$NF} END{print int(s*ps/2^30)}')
-  if { [ -n "$free" ] && [ "$free" -lt 12 ]; } || { [ -n "$sw" ] && [ "$sw" -gt 8192 ]; } || { [ -n "$disk" ] && [ "$disk" -lt 20 ]; } || [ "$run" -gt 80 ] || { [ -n "$avail" ] && [ "$avail" -lt 8 ]; }; then
+  if { [ -n "$free" ] && [ "$free" -lt 12 ]; } || { [ -n "$sw" ] && [ "$sw" -gt 4096 ]; } || { [ -n "$disk" ] && [ "$disk" -lt 20 ]; } || [ "$run" -gt 80 ] || { [ -n "$avail" ] && [ "$avail" -lt 8 ]; }; then
     # Gentle stop: raise the floor to cover the job's draw, stop the job, then lower the floor slowly.
     echo 0.95 > /Users/heretic/runs/floor.target; echo 0.9 > /Users/heretic/runs/floor2.target
     { [ "$run" -gt 80 ] || [ "$avail" -lt 8 ]; } && sleep 5 || sleep 25   # memory near the limit: stop first
@@ -30,7 +45,7 @@ while true; do
     [ -n "$m" ] && curl -s -m 10 127.0.0.1:11500/api/generate -d "{\"model\":\"$m\",\"keep_alive\":0}" >/dev/null
     echo 0.9 > /Users/heretic/runs/floor.target; echo 0 > /Users/heretic/runs/floor2.target; sleep 25
     touch /Users/heretic/runs/floor2.stop /Users/heretic/runs/floor.stop /Users/heretic/runs/keepwarm.stop /Users/heretic/runs/flatload.stop
-    echo "$(date -u +%FT%TZ) STOP free=${free}% swap=${sw}M disk=${disk}G runners=${run}G avail=${avail}G jobs: $jobs" >> $L
+    echo "$(date -u +%FT%TZ) STOP free=${free}% swap=${sw}M disk=${disk}G models=${run}G avail=${avail}G jobs: $jobs" >> $L
     sleep 300
   fi
   sleep 10

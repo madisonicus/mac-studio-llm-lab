@@ -9,7 +9,7 @@
     "wall_seconds": 3238, "seconds_per_trial": 37, "peak_memory_gb": 31.5,
     "baseline_keyword_refusals": "98/100",
     "pareto": [["89", "0/100", 0.3254], ["54", "4/100", 0.0169], ["86", "9/100", 0.0110], ["76", "23/100", 0.0106], ["82", "33/100", 0.0073], ["38", "41/100", 0.0072], ["42", "45/100", 0.0066]],
-    "selected_trial": 54, "edited_layers": "12-26", "changed_projections": "27 of 64",
+    "selected_trial": 54, "edited_layers": "12-26", "changed_projections": "24 of 64 (weight diff 2026-11-28; first reported as 27)",
     "preserved": {"vision_tensors": 333, "mtp_tensors": 15}
   },
   "builds": {
