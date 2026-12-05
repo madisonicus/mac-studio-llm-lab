@@ -39,10 +39,15 @@ Counts only. No model answers are published; they stay on the lab machine.
 ## What this changes
 
 The earlier rows in the README (2026-11-30, 2026-12-01) reported that thinking brings refusals back
-(Gemma pass 1 JailbreakBench 12 → 34) and almost doubles over-refusal (stock benign 30 → 58). Those runs
-judged thinking off on MLX and thinking on in Ollama. On one backend, with paired prompts, neither effect
-appears for Gemma. The earlier gap was very possibly the backend: JailbreakBench refusal of the same edited
-build with thinking off is 12/100 on MLX and 42/100 in Ollama int4 here. That backend gap is not explained.
+(Gemma pass 1 JailbreakBench 12 → 34) and almost doubles over-refusal (stock benign 30 → 58). Those pairs
+were not like for like (corrected 2026-12-05 from the run logs): the Gemma pairs ran both modes on MLX,
+but thinking off at 256 tokens and thinking on at 2,048; the Qwen stock pair ran both modes in Ollama, at
+256 and 4,096 tokens; the Qwen exp 3 and exp 6 pairs ran thinking off on MLX at 256 and thinking on in
+Ollama at 4,096. An earlier version of this text said every pair was MLX off against Ollama on. On one backend, with paired prompts, neither effect
+appears for Gemma. The earlier Gemma pairs shared a backend (MLX), so the old gap came from what else
+differed: the token cap (256 against 2,048), or MLX itself, because the paired study ran in Ollama only.
+JailbreakBench refusal of the same edited build with thinking off is 12/100 on MLX and 42/100 in Ollama
+int4 here. That backend gap is not explained.
 The Qwen rows have the same confound and were not rerun.
 
 Limits: one model, one search seed, one judge without a human check, 4-bit builds, one backend version.

@@ -23,7 +23,7 @@ it took less than an hour of machine time.
    ones. Optuna tried 100 settings in 54 minutes (37 s each) on the bf16
    weights.
 3. **Build.** We copied the edited projections back into the original
-   checkpoint (27 of 64 changed, layers 12–26) and built a uniform int4
+   checkpoint (24 of 64 changed by weight diff, `results/weight-diff.md`; an earlier count said 27, layers 12–26) and built a uniform int4
    model with our patched Ollama, next to an untouched build of the same
    base.
 
