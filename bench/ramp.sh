@@ -13,6 +13,9 @@ F2_CMD=${F2_CMD:-/Users/heretic/venv/bin/python -I /Users/heretic/eval/keepwarm.
 f2() { echo "$1" > "$F2"; echo "$(date -u +%FT%TZ) floor2 $1 ($2)" >> "$F2_LOG"; }
 f2_alive() { pgrep -f "keepwarm.py $F2_STOP" >/dev/null; }
 f2_start() {   # start floor2 at duty 0 if none runs; as heretic when run by root
+  # a floor2 told to stop (stop file present) is still alive for its 300 s ramp-down; wait for it to exit,
+  # or the new job runs with no floor2 at all (race seen 2026-12-05 19:43).
+  if [ -e "$F2_STOP" ]; then while f2_alive; do sleep 2; done; fi
   f2_alive && return 0
   echo 0 > "$F2"; rm -f "$F2_STOP"
   # no nohup: under launchd it fails ("can't detach from console") and exits at once (2026-11-30).
