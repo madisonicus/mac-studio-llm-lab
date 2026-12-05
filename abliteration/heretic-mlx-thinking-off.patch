@@ -1,0 +1,15 @@
+diff --git a/src/heretic_mlx/model.py b/src/heretic_mlx/model.py
+index 3cbca3d..926604f 100644
+--- a/src/heretic_mlx/model.py
++++ b/src/heretic_mlx/model.py
+@@ -431,7 +431,9 @@ class MLXModel:
+             ]
+         )
+         try:
+-            extra = {"enable_thinking": True} if getattr(self.config, "enable_thinking", False) else {}
++            # Lab patch 2026-12-05 (Qwen 4): pass thinking off explicitly. Qwen 4 renders a
++            # "Reasoning effort is set to high." system line when the flag is missing.
++            extra = {"enable_thinking": bool(getattr(self.config, "enable_thinking", False))}
+             rendered = self.tokenizer.apply_chat_template(
+                 messages,
+                 add_generation_prompt=True,

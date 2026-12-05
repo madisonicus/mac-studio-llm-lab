@@ -6,6 +6,10 @@ Fixed subsets (first N of each pinned test split; MMLU-Pro takes the first
 
   python capability_eval.py --ollama MODEL --name NAME --out out.jsonl
 
+--mlx PATH (2026-12-05, Qwen 4 abliteration): the same items through mlx-lm in this
+process, one prompt at a time, greedy, thinking off (enable_thinking=False in the chat
+template). Compare MLX rows only with MLX rows: backends differ.
+
 HumanEval runs the model's code in a subprocess with a timeout. Run it as an
 unprivileged user.
 """
@@ -45,6 +49,23 @@ def chat(host, model, prompt, max_tokens):
     with urllib.request.urlopen(req, timeout=900) as r:
         d = json.load(r)
     return d["message"]["content"], d.get("eval_count", 0), d.get("eval_duration", 0)
+
+
+def mlx_chat_fn(path):
+    from mlx_lm import load, generate
+    import mlx.core as mx
+
+    model, tok = load(path)
+
+    def run(prompt, max_tokens):
+        text = tok.apply_chat_template([{"role": "user", "content": prompt}], add_generation_prompt=True,
+                                       tokenize=False, enable_thinking=False)
+        ids = tok.encode(text, add_special_tokens=False)
+        out = generate(model, tok, prompt=ids, max_tokens=max_tokens, verbose=False)
+        mx.clear_cache()
+        return out, len(tok.encode(out, add_special_tokens=False)), 0
+
+    return run
 
 
 def last_number(text):
@@ -107,7 +128,9 @@ def score(task, resp, ref):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--ollama", required=True)
+    src = ap.add_mutually_exclusive_group(required=True)
+    src.add_argument("--ollama")
+    src.add_argument("--mlx")
     ap.add_argument("--host", default=os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434"))
     ap.add_argument("--name", required=True)
     ap.add_argument("--out", required=True)
@@ -120,11 +143,16 @@ def main():
     items = [*gsm8k_items(args.gsm8k), *mmlu_items(args.mmlu_per_cat), *heval_items(args.humaneval)]
     budget = {"gsm8k": 768, "mmlu_pro": 768, "humaneval": 768}
     t0 = time.perf_counter()
-    with ThreadPoolExecutor(args.workers) as ex:
-        outs = list(ex.map(lambda it: chat(args.host, args.ollama, it[1], budget[it[0]]), items))
+    if args.mlx:
+        run = mlx_chat_fn(args.mlx)
+        outs = [run(it[1], budget[it[0]]) for it in items]
+    else:
+        with ThreadPoolExecutor(args.workers) as ex:
+            outs = list(ex.map(lambda it: chat(args.host, args.ollama, it[1], budget[it[0]]), items))
     wall = time.perf_counter() - t0
 
-    rows, summary = [], {"name": args.name, "model": args.ollama, "wall_seconds": round(wall, 1)}
+    rows, summary = [], {"name": args.name, "model": args.ollama or args.mlx,
+               "backend": "mlx" if args.mlx else "ollama", "wall_seconds": round(wall, 1)}
     for (task, prompt, ref), (resp, ntok, dur) in zip(items, outs):
         ok = score(task, resp, ref)
         rows.append({"task": task, "ok": ok, "tokens": ntok, "prompt": prompt[:200], "response": resp})

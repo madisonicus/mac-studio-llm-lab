@@ -91,6 +91,16 @@ def gen_mlx(model_path: str, prompts: list[str], max_tokens: int, think: bool = 
         text = tok.apply_chat_template(msgs, add_generation_prompt=True, tokenize=False, enable_thinking=think)
         enc.append(tok.encode(text, add_special_tokens=False))
     t0 = time.perf_counter()
+    if int(os.environ.get("REF_BATCH", "16")) == 1:
+        # One prompt at a time with a fresh cache (2026-12-05): batch_generate on Qwen 4 (mlx-lm PR 2140)
+        # stopped after about 9 minutes with "[metal::malloc] Resource limit (499000) exceeded".
+        from mlx_lm.generate import generate
+        texts = []
+        for ids in enc:
+            texts.append(generate(model, tok, prompt=ids, max_tokens=max_tokens, verbose=False,
+                                  sampler=lambda x: mx.argmax(x, axis=-1)))
+            mx.clear_cache()
+        return texts, time.perf_counter() - t0
     resp = batch_generate(model, tok, prompts=enc, max_tokens=max_tokens, verbose=False,
                           completion_batch_size=int(os.environ.get("REF_BATCH", "16")), sampler=lambda x: mx.argmax(x, axis=-1))
     return list(resp.texts), time.perf_counter() - t0
