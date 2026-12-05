@@ -131,4 +131,9 @@ if it is released.
 
 ## Changes
 
-(none yet)
+- 2026-12-03: generation runs with 1 request slot, not 4, and unloads the model every 25 prompts (every 5
+  with thinking on). Reason: the runner's prefix cache grew to 85–103 GB.
+- 2026-12-04: pairing is by prompt position, not by prompt text. Reason: the harmful set repeats 7 texts.
+- 2026-12-04: scope closed to Gemma 4 31B (stock and pass 1), one seed, one judge, no hand check (owner's
+  decision). H1 therefore has 1 test and H2 has 2. Result:
+  [2026-12-thinking-gemma-result.md](2026-12-thinking-gemma-result.md).
