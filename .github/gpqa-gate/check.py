@@ -6,6 +6,9 @@ reposted.
 hashes.txt holds salted SHA-256 hashes (16 hex digits) of every 8-word shingle of GPQA (extended set). The salt is
 the repo secret GPQA_GATE_SALT, so the list cannot be checked against guessed text without it. Every tracked text
 file is checked; one match fails the job. Same rules as the owner's pre-push hook.
+
+Canary (not GPQA, to test that CI fails): the list also holds the hash of the shingle
+"quokka lantern ferments violet tundra over seventeen marimbas". A test branch with that sentence must fail.
 """
 import hashlib, os, re, subprocess, sys
 
