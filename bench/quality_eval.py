@@ -39,7 +39,7 @@ from huggingface_hub import hf_hub_download
 MMLU = ("TIGER-Lab/MMLU-Pro", "b189ec765aa7ed75c8acfea42df31fdae71f97be", "data/test-00000-of-00001.parquet")
 LCB = ("livecodebench/code_generation_lite", "0fe84c3912ea0c4d4a78037083943e8f0c4dd505", "test6.jsonl")
 GPQA = ("Idavidrein/gpqa", "83022cefff930aea54f654c0b282e74b9eeda5c6", "gpqa_diamond.csv")
-BUDGET = {"mmlu500": 1024, "gpqa": 1024, "lcb": 2048, "gpqa_direct": 16}
+BUDGET = {"mmlu500": 8192, "gpqa": 8192, "lcb": 2048, "gpqa_direct": 16}   # 8192 from 2026-12-06 21:42Z (was 1024: 19% and 70% truncated)
 
 
 class NoClasses(pickle.Unpickler):

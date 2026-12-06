@@ -43,7 +43,7 @@ def mcnemar(b, c):
     return min(1.0, 2 * p)
 
 
-BUDGET = {"mmlu500": 1024, "gpqa": 1024}
+BUDGET = {"mmlu500": 1024, "gpqa": 1024}   # for records with no "budget" field: the 1024 run before 2026-12-06 20:00Z
 
 
 def trunc(r):
