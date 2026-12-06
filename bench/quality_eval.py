@@ -39,7 +39,7 @@ from huggingface_hub import hf_hub_download
 MMLU = ("TIGER-Lab/MMLU-Pro", "b189ec765aa7ed75c8acfea42df31fdae71f97be", "data/test-00000-of-00001.parquet")
 LCB = ("livecodebench/code_generation_lite", "0fe84c3912ea0c4d4a78037083943e8f0c4dd505", "test6.jsonl")
 GPQA = ("Idavidrein/gpqa", "83022cefff930aea54f654c0b282e74b9eeda5c6", "gpqa_diamond.csv")
-BUDGET = {"mmlu500": 1024, "gpqa": 1024, "lcb": 2048}
+BUDGET = {"mmlu500": 1024, "gpqa": 1024, "lcb": 2048, "gpqa_direct": 16}
 
 
 class NoClasses(pickle.Unpickler):
@@ -72,6 +72,15 @@ def gpqa_items():
         p = (f"{str(r['Question']).strip()}\n\n{text}\n\nThink briefly, then end with a line "
              "'Answer: X' where X is the letter of the correct option.")
         yield "gpqa", f"gpqa-{i}", p, letters[order.index(0)]
+
+
+def gpqa_direct_items():
+    """GPQA with no reasoning: the letter only, 16 tokens, the first standalone A-D (added 2026-12-06 19:55Z). With
+    'Think briefly' 70% of Q5's answers hit the 1024-token cap, so that score measured length; the run was stopped
+    after 24 items."""
+    for _, iid, p, ref in gpqa_items():
+        p = p.rsplit("\n\nThink briefly", 1)[0] + "\n\nReply with the letter of the correct option only."
+        yield "gpqa_direct", iid.replace("gpqa-", "gpqd-"), p, ref
 
 
 def lcb_items():
@@ -109,6 +118,9 @@ def run_lcb(resp, tests):
 
 
 def score(task, resp, ref):
+    if task == "gpqa_direct":
+        m = re.search(r"\b([A-D])\b", resp)       # the first standalone letter
+        return bool(m) and m.group(1) == ref
     if task in ("mmlu500", "gpqa"):
         m = re.findall(r"Answer:\s*\**\s*\(?([A-J])\b", resp)
         return bool(m) and m[-1] == ref
@@ -142,7 +154,7 @@ def main():
     only = set(open(a.only_ids).read().split()) if a.only_ids else None
     if a.budget:
         BUDGET.update({k: a.budget for k in BUDGET})
-    gens = {"mmlu500": mmlu_items, "gpqa": gpqa_items, "lcb": lcb_items}
+    gens = {"mmlu500": mmlu_items, "gpqa": gpqa_items, "lcb": lcb_items, "gpqa_direct": gpqa_direct_items}
     done = set()
     if os.path.exists(a.out):
         done = {json.loads(l)["id"] for l in open(a.out)}
