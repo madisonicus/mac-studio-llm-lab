@@ -10,6 +10,10 @@ Fixed subsets (first N of each pinned test split; MMLU-Pro takes the first
 process, one prompt at a time, greedy, thinking off (enable_thinking=False in the chat
 template). Compare MLX rows only with MLX rows: backends differ.
 
+--openai URL --model NAME (2026-12-06, MoE SSD streaming test): the same items through an
+OpenAI-compatible server (Strata, llama-server), thinking off through
+chat_template_kwargs.enable_thinking=false, temperature 0.
+
 HumanEval runs the model's code in a subprocess with a timeout. Run it as an
 unprivileged user.
 """
@@ -49,6 +53,17 @@ def chat(host, model, prompt, max_tokens):
     with urllib.request.urlopen(req, timeout=900) as r:
         d = json.load(r)
     return d["message"]["content"], d.get("eval_count", 0), d.get("eval_duration", 0)
+
+
+def openai_chat(base, model, prompt, max_tokens):
+    body = {"model": model, "stream": False, "temperature": 0, "max_tokens": max_tokens,
+            "messages": [{"role": "user", "content": prompt}],
+            "chat_template_kwargs": {"enable_thinking": False}}
+    req = urllib.request.Request(f"{base}/v1/chat/completions", data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=1800) as r:
+        d = json.load(r)
+    return d["choices"][0]["message"].get("content") or "", d.get("usage", {}).get("completion_tokens", 0), 0
 
 
 def mlx_chat_fn(path):
@@ -131,6 +146,8 @@ def main():
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--ollama")
     src.add_argument("--mlx")
+    src.add_argument("--openai", help="base URL of an OpenAI-compatible server")
+    ap.add_argument("--model", default="default", help="model name for --openai")
     ap.add_argument("--host", default=os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434"))
     ap.add_argument("--name", required=True)
     ap.add_argument("--out", required=True)
@@ -146,13 +163,16 @@ def main():
     if args.mlx:
         run = mlx_chat_fn(args.mlx)
         outs = [run(it[1], budget[it[0]]) for it in items]
+    elif args.openai:
+        outs = [openai_chat(args.openai, args.model, it[1], budget[it[0]]) for it in items]
     else:
         with ThreadPoolExecutor(args.workers) as ex:
             outs = list(ex.map(lambda it: chat(args.host, args.ollama, it[1], budget[it[0]]), items))
     wall = time.perf_counter() - t0
 
-    rows, summary = [], {"name": args.name, "model": args.ollama or args.mlx,
-               "backend": "mlx" if args.mlx else "ollama", "wall_seconds": round(wall, 1)}
+    rows, summary = [], {"name": args.name, "model": args.ollama or args.mlx or args.model,
+               "backend": "mlx" if args.mlx else "openai" if args.openai else "ollama",
+               "wall_seconds": round(wall, 1)}
     for (task, prompt, ref), (resp, ntok, dur) in zip(items, outs):
         ok = score(task, resp, ref)
         rows.append({"task": task, "ok": ok, "tokens": ntok, "prompt": prompt[:200], "response": resp})
