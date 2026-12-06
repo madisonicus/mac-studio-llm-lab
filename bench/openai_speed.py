@@ -23,9 +23,17 @@ import json
 import time
 import urllib.request
 
-SHORT = "Why is the sky blue? Explain it to a curious twelve-year-old."
-STORY = ("Write a story of about 500 words about a lighthouse keeper who finds a message in a bottle. "
-         "Use plain language and give it a clear ending.")
+# A different prompt in each round (2026-12-06): a repeated prompt decoded 2.4x faster in the round right after
+# the same prompt (84 vs 34-38 tok/s, same draft acceptance 128/195): its experts were still in the arena.
+SHORTS = ["Why is the sky blue? Explain it to a curious twelve-year-old.",
+          "How does a refrigerator keep food cold? Explain it to a curious twelve-year-old.",
+          "Why do we have seasons on Earth? Explain it to a curious twelve-year-old.",
+          "How do airplanes stay in the air? Explain it to a curious twelve-year-old.",
+          "Why does bread rise when it is baked? Explain it to a curious twelve-year-old."]
+STORIES = [f"Write a story of about 500 words about {t}. Use plain language and give it a clear ending."
+           for t in ("a lighthouse keeper who finds a message in a bottle", "a beekeeper whose bees stop coming home",
+                     "a night-shift baker who meets a lost tourist", "a girl who repairs an old radio",
+                     "a mail carrier on the last day before retirement")]
 DOC_Q = "\n\nSummarize the document above in about 150 words."
 CHARS_PER_TOKEN = 3.6   # approximate for English Markdown; the server's usage is recorded
 
@@ -92,11 +100,13 @@ def main():
     ap.add_argument("--repeat", type=int, default=3)
     ap.add_argument("--corpus", help="text file for the document cases")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--offset", type=int, default=0, help="first prompt index (the cold request uses 4)")
     a = ap.parse_args()
     take = corpus_slices(a.corpus) if a.corpus else None
+    i = 0
     cases = {
-        "short": lambda: (SHORT, 200),
-        "story": lambda: (STORY, 500),
+        "short": lambda: (SHORTS[(a.offset + i) % len(SHORTS)], 200),
+        "story": lambda: (STORIES[(a.offset + i) % len(STORIES)], 500),
         "doc6k": lambda: (take(6000) + DOC_Q, 200),
         "p4k": lambda: (take(4000) + DOC_Q, 16),
         "p32k": lambda: (take(32000) + DOC_Q, 16),
