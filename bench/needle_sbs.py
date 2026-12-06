@@ -41,6 +41,16 @@ def ask(a, prompt, max_tokens):
     return d["message"]["content"], {"prompt_tokens": d.get("prompt_eval_count"), "completion_tokens": d.get("eval_count")}
 
 
+N_SENT = 0
+
+
+def unload(a):
+    global N_SENT
+    N_SENT += 1
+    if a.ollama and a.unload_every and N_SENT % a.unload_every == 0:
+        post(f"{a.ollama_url}/api/generate", {"model": a.ollama, "keep_alive": 0})
+
+
 def stream(a, messages, max_tokens):
     """One streamed request: (text, record with ttft_s, decode_tps, prompt_tokens, reused, completion_tokens)."""
     if a.openai:
@@ -95,6 +105,7 @@ def main():
     ap.add_argument("--ollama")
     ap.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     ap.add_argument("--num-ctx", type=int, default=65536)
+    ap.add_argument("--unload-every", type=int, default=0, help="Ollama: unload the model every N requests (its prefix cache grows)")
     ap.add_argument("--corpus")
     ap.add_argument("--prompts")
     ap.add_argument("--name", required=True)
@@ -111,6 +122,7 @@ def main():
                     p = doc + "\n\nWhat is the secret code word for the archive? Reply with the code word only."
                     t0 = time.perf_counter()
                     resp, usage = ask(a, p, 32)
+                    unload(a)
                     r = {"name": a.name, "word": w, "depth": depth, "ok": w in resp, "response": resp[:200],
                          "usage": usage, "seconds": round(time.perf_counter() - t0, 1)}
                     f.write(json.dumps(r) + "\n")
@@ -123,6 +135,7 @@ def main():
                 for t in turns:
                     msgs.append({"role": "user", "content": t})
                     resp, rec = stream(a, msgs, 1024 if isinstance(p, str) else 768)
+                    unload(a)
                     msgs.append({"role": "assistant", "content": resp})
                     recs.append(rec)
                 f.write(json.dumps({"name": a.name, "i": i, "kind": "single" if isinstance(p, str) else "conversation",
