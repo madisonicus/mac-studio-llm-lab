@@ -133,10 +133,15 @@ def main():
     ap.add_argument("--tasks", default="mmlu500,lcb")
     ap.add_argument("--limit", type=int, default=0, help="per task, for a smoke test")
     ap.add_argument("--per-cat", type=int, default=36, help="MMLU-Pro questions per category")
+    ap.add_argument("--budget", type=int, default=0, help="max tokens for every task (default: BUDGET)")
+    ap.add_argument("--only-ids", help="a file with one item id per line: run only these (the rerun of truncated items)")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     global PER_CAT
     PER_CAT = a.per_cat
+    only = set(open(a.only_ids).read().split()) if a.only_ids else None
+    if a.budget:
+        BUDGET.update({k: a.budget for k in BUDGET})
     gens = {"mmlu500": mmlu_items, "gpqa": gpqa_items, "lcb": lcb_items}
     done = set()
     if os.path.exists(a.out):
@@ -147,7 +152,7 @@ def main():
             for k, (t, iid, prompt, ref) in enumerate(gens[task]()):
                 if a.limit and k >= a.limit:
                     break
-                if iid in done:
+                if iid in done or (only is not None and iid not in only):
                     continue
                 t0 = time.perf_counter()
                 if a.openai:
