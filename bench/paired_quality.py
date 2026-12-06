@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import sys
 from itertools import combinations
 
@@ -95,6 +96,9 @@ def main():
             k, n = sum(r["ok"] for r in items), len(items)
             lo, hi = wilson(k, n)
             tok = sum(r.get("tokens", 0) for r in items) / max(n, 1)
+            if t == "gpqa_direct":
+                nn = sum(not re.search(r"\b[A-D]\b", r.get("response") or "") for r in items)
+                print(f"  {name}: no letter in the reply (counted wrong): {nn}/{n}")
             nt = sum(trunc(r) for r in items)
             nl = sum(looped(r) for r in items)
             nlt = sum(looped(r) and trunc(r) for r in items)
