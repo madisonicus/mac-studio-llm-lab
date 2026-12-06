@@ -13,9 +13,11 @@ L=/Users/Shared/lab-arms/guard.log
 # user's Python processes (MLX lab jobs). Per process it takes the larger of RSS and the physical footprint
 # (top MEM). Measured 2026-12-05: mlx_lm.convert of Qwen 4 peaked at 15.1 GB RSS but 60.4 GB footprint;
 # a llama-server runner had 655 MB RSS (clean mmap pages) but 94 MB footprint. Not added to wired memory.
+# 2026-12-06: also the Strata Metal engine (build-metal/strata, user heretic), for the MoE SSD streaming test.
+# Its expert arena is wired; experts it reads from the SSD are file-backed pages.
 lab_mem() {
   local pids args p
-  pids=$(ps -axo pid=,user=,rss=,command= | awk '!/awk/ && (($2=="heretic" && $4 ~ /python/) || /ollama runner/ || /llama-server/) {print $1":"$3}')
+  pids=$(ps -axo pid=,user=,rss=,command= | awk '!/awk/ && (($2=="heretic" && $4 ~ /python/) || /ollama runner/ || /llama-server/ || ($2=="heretic" && $4 ~ /build-metal\/strata/)) {print $1":"$3}')
   [ -z "$pids" ] && { echo 0; return; }
   args=""; for p in $pids; do args="$args -pid ${p%%:*}"; done
   { echo "$pids" | tr ' ' '\n' | awk -F: '{print "rss", $1, $2}'
@@ -38,6 +40,7 @@ while true; do
     # Python processes too, except the floors, and unload the test server's model.
     jobs=$(launchctl list | awk '/lab\.(heretic|queue)/{print $3}' | grep -v -e keepwarm -e flatload -e floor)
     for j in $jobs; do launchctl bootout system/$j 2>/dev/null; done
+    for p in $(pgrep -u heretic -x strata); do kill "$p" 2>/dev/null; done   # the Strata engine (not python)
     for p in $(pgrep -u heretic python); do
       ps -o command= -p "$p" | grep -q -e keepwarm -e flatload || kill "$p" 2>/dev/null
     done
