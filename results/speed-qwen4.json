@@ -1,0 +1,37 @@
+{
+ "model": "qwen4:35b-a3b-nvfp4 (official Ollama build) and our rebuilds from Qwen/Qwen4-35B-A3B bf16 @849378c8db0d",
+ "date": "2026-12-06",
+ "runtime": "Ollama 0.40.21 fork (PRs 19745, 19769 + patches in patches/ollama), Apple M5 Ultra 96 GB",
+ "method": "bench/q4speed.py: test arm interleaved with the official build on a second server, 6 rounds; decode = median tok/s over 400 tokens for prose/code/chat, thinking off, greedy, one request at a time; prefill = ~16.7k-token prompt with a fresh nonce per request; no GPU background load",
+ "blocks": {
+  "calibration": {
+   "official_test_server": 125.3,
+   "official_reference": 126.5
+  },
+  "mtp_off": {
+   "test": 76.1,
+   "reference": 129.8,
+   "switch": "OLLAMA_MLX_SPECULATIVE=0 (patch 0001)"
+  },
+  "uniform_int4": {
+   "test": 111.8,
+   "reference": 134.1,
+   "delta_pct": -17,
+   "build": "OLLAMA_QUANTIZE_UNIFORM=1 ollama create -q int4 (patch 0002)"
+  },
+  "uniform_nvfp4": {
+   "test": 126.5,
+   "reference": 134.3,
+   "delta_pct": -6,
+   "build": "OLLAMA_QUANTIZE_UNIFORM=1 ollama create -q nvfp4"
+  }
+ },
+ "prefill_tok_s": "5,500-5,770 for every arm",
+ "official_build_layout": "routed experts nvfp4, 465 attention/shared tensors mxfp8, MTP layer bf16 (29 tensors)",
+ "correction": "the 2026-12-04 screen gave 44-54 tok/s decode and 2,464 prefill under a GPU background load (power floor at duty 0.9); not valid",
+ "not_tried": [
+  "parallel-request throughput",
+  "a separate draft model (none known)"
+ ],
+ "verdict": "keep the official build"
+}
