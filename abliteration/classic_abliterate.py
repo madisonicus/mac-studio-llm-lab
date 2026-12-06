@@ -79,6 +79,8 @@ def main():
     ap = argparse.ArgumentParser(); sub = ap.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("build"); b.add_argument("--model", required=True); b.add_argument("--out", required=True)
     b.add_argument("--layer", type=int, default=24); b.add_argument("--scale", type=float, default=1.0)
+    b.add_argument("--band", type=int, nargs=2, metavar=("START", "END"),
+                   help="direction = mean of the unit per-layer directions of layers START..END-1, renormalized (replaces --layer)")
     k = sub.add_parser("kl"); k.add_argument("--base", required=True); k.add_argument("--model", required=True)
     k.add_argument("--cache", required=True)
     a = ap.parse_args()
@@ -99,7 +101,12 @@ def main():
     good = mean_residuals(model, tok, texts("mlabonne/harmless_alpaca", "train[:400]"), hc, d)
     diff = bad - good
     norms = mx.linalg.norm(diff, axis=-1); mx.eval(norms)
-    r = diff[a.layer] / norms[a.layer]
+    if a.band:
+        units = diff[a.band[0]:a.band[1]] / norms[a.band[0]:a.band[1], None]
+        r = units.mean(axis=0); r = r / mx.linalg.norm(r)
+        cos = (units @ r).tolist()
+    else:
+        r = diff[a.layer] / norms[a.layer]; cos = None
     t_dir = time.time() - t0
     edited = []
     for i, layer in enumerate(model.model.layers):
@@ -123,7 +130,8 @@ def main():
         if isinstance(cfg.get(key), dict):
             for e in edited: cfg[key][e["path"]] = False
     json.dump(cfg, open(out / "config.json", "w"), indent=2)
-    rep = {"method": "classic one-shot, difference of means", "layer": a.layer, "scale": a.scale,
+    rep = {"method": "classic one-shot, difference of means", "layer": None if a.band else a.layer,
+           "band": a.band, "band_cos_to_r": [round(float(x), 3) for x in cos] if cos else None, "scale": a.scale,
            "direction_norms_by_layer": [round(float(x), 3) for x in norms.tolist()],
            "edited": len(edited), "max_proj_left": max(e["proj_left"] for e in edited),
            "kl_first_token_harmless100": round(kl(base_lp, lp), 4),
