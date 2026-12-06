@@ -2,7 +2,7 @@
 
   python paired_quality.py A=q-A-q5.jsonl B=q-B-iq3s.jsonl C=q-C-stock.jsonl
 
-Per task and model: accuracy with a 95% Wilson interval. Per task and pair: items both answered, the
+Per task and model: accuracy on the items every model answered, with a 95% Wilson interval. Per task and pair: items both answered, the
 difference in accuracy with a 95% interval (paired, normal approximation on the per-item differences) and
 the exact two-sided McNemar p-value on the discordant items. Prints aggregates only (no item text).
 """
@@ -42,8 +42,10 @@ def main():
     tasks = sorted({r["task"] for rs in runs.values() for r in rs.values()})
     for t in tasks:
         print(f"\n## {t}")
+        common = set.intersection(*({i for i, r in rs.items() if r["task"] == t} for rs in runs.values()))
+        print(f"items answered by every model: {len(common)}")
         for name, rs in runs.items():
-            items = [r for r in rs.values() if r["task"] == t]
+            items = [r for i, r in rs.items() if i in common]
             k, n = sum(r["ok"] for r in items), len(items)
             lo, hi = wilson(k, n)
             tok = sum(r.get("tokens", 0) for r in items) / max(n, 1)

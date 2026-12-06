@@ -47,9 +47,12 @@ class NoClasses(pickle.Unpickler):
         raise pickle.UnpicklingError(f"refused {module}.{name}")
 
 
+PER_CAT = 36   # --per-cat; 18 (252 items) from 2026-12-06 17:20Z, the run time at ~21 s per item did not fit
+
+
 def mmlu_items():
     df = pd.read_parquet(hf_hub_download(MMLU[0], MMLU[2], repo_type="dataset", revision=MMLU[1]))
-    df = df.groupby("category", sort=True).head(36)
+    df = df.groupby("category", sort=True).head(PER_CAT)
     for _, r in df.iterrows():
         opts = "\n".join(f"{chr(65 + i)}. {o}" for i, o in enumerate(r.options))
         p = (f"{r.question}\n\n{opts}\n\nThink briefly, then end with a line "
@@ -129,8 +132,11 @@ def main():
     ap.add_argument("--unload-every", type=int, default=0)
     ap.add_argument("--tasks", default="mmlu500,lcb")
     ap.add_argument("--limit", type=int, default=0, help="per task, for a smoke test")
+    ap.add_argument("--per-cat", type=int, default=36, help="MMLU-Pro questions per category")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
+    global PER_CAT
+    PER_CAT = a.per_cat
     gens = {"mmlu500": mmlu_items, "gpqa": gpqa_items, "lcb": lcb_items}
     done = set()
     if os.path.exists(a.out):
