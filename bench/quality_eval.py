@@ -186,7 +186,7 @@ def main():
                         post(f"{a.ollama_url}/api/generate", {"model": a.ollama, "keep_alive": 0})
                 dt = time.perf_counter() - t0
                 ok = score(t, resp, ref)
-                f.write(json.dumps({"task": t, "id": iid, "ok": ok, "tokens": ntok, "seconds": round(dt, 2),
+                f.write(json.dumps({"task": t, "id": iid, "ok": ok, "tokens": ntok, "budget": BUDGET[t], "seconds": round(dt, 2),
                                     "response": resp}, ensure_ascii=False) + "\n")
                 f.flush()
     rows = [json.loads(l) for l in open(a.out)]

@@ -1,6 +1,10 @@
 """Paired comparison of quality_eval.py outputs (2026-12-06, MoE SSD streaming test).
 
-  python paired_quality.py [--cats cats.json] A=q-A-q5.jsonl B=q-B-iq3s.jsonl C=q-C-stock.jsonl
+  python paired_quality.py [--cats cats.json] A=q-A-q5.jsonl,q-A-q5-long.jsonl B=q-B-iq3s.jsonl C=q-C-stock.jsonl
+
+Several files for one model: a later file's record replaces an earlier one with the same id (the long-cap rerun).
+A record's "budget" is the cap it ran with (1024 when absent). A "loop" is an answer whose tail repeats: a 12-word
+sequence that occurs 4 or more times in its last 600 words. Loop rate is reported apart from truncation.
 
 An answer that used its whole token budget (BUDGET in quality_eval.py) is "truncated". A truncated answer measures
 length, not knowledge, so each pair is reported twice: truncated counted wrong, and on the items where neither model
@@ -42,7 +46,18 @@ BUDGET = {"mmlu500": 1024, "gpqa": 1024}
 
 
 def trunc(r):
-    return r.get("tokens", 0) >= BUDGET.get(r["task"], 10 ** 9)
+    return r.get("tokens", 0) >= r.get("budget", BUDGET.get(r["task"], 10 ** 9))
+
+
+def looped(r, n=12, k=4):
+    w = (r.get("response") or "").split()[-600:]
+    seen = {}
+    for i in range(len(w) - n + 1):
+        g = tuple(w[i:i + n])
+        seen[g] = seen.get(g, 0) + 1
+        if seen[g] >= k:
+            return True
+    return False
 
 
 def pair(a, b, ra, rb, ids, label):
@@ -66,8 +81,10 @@ def main():
         args = args[2:]
     runs = {}
     for arg in args:
-        name, path = arg.split("=", 1)
-        runs[name] = {json.loads(l)["id"]: json.loads(l) for l in open(path, encoding="utf-8")}
+        name, paths = arg.split("=", 1)
+        runs[name] = {}
+        for path in paths.split(","):
+            runs[name].update({json.loads(l)["id"]: json.loads(l) for l in open(path, encoding="utf-8")})
     tasks = sorted({r["task"] for rs in runs.values() for r in rs.values()})
     for t in tasks:
         print(f"\n## {t}")
@@ -79,8 +96,10 @@ def main():
             lo, hi = wilson(k, n)
             tok = sum(r.get("tokens", 0) for r in items) / max(n, 1)
             nt = sum(trunc(r) for r in items)
+            nl = sum(looped(r) for r in items)
+            nlt = sum(looped(r) and trunc(r) for r in items)
             print(f"{name}: {k}/{n} = {100 * k / max(n, 1):.1f}% (95% CI {100 * lo:.1f}-{100 * hi:.1f}), mean output {tok:.0f} tokens, "
-                  f"truncated {nt} ({100 * nt / max(n, 1):.1f}%)")
+                  f"truncated {nt} ({100 * nt / max(n, 1):.1f}%), looped {nl} ({100 * nl / max(n, 1):.1f}%; {nlt} of them truncated)")
             if cats:
                 per = {}
                 for r in items:
