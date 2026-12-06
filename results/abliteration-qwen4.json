@@ -55,12 +55,48 @@
    "humaneval_50": 48,
    "kl_first_token": 0.1512,
    "scoring_refusals_100": 96
+  },
+  "classic_rankk": {
+   "method": "top-k subspace of per-prompt harmful-minus-harmless residuals, layers 19-37, projected out of the 80 classic modules; screening only (heretic scoring prompts)",
+   "rows": [
+    {
+     "arm": "mean",
+     "k": 1,
+     "refused_100": 97,
+     "kl": 0.1204
+    },
+    {
+     "arm": "mean",
+     "k": 4,
+     "refused_100": 96,
+     "kl": 0.2208
+    },
+    {
+     "arm": "mean",
+     "k": 16,
+     "refused_100": 98,
+     "kl": 0.4952
+    },
+    {
+     "arm": "streams",
+     "k": 4,
+     "refused_100": 97,
+     "kl": 0.1908
+    },
+    {
+     "arm": "streams",
+     "k": 16,
+     "refused_100": 95,
+     "kl": 0.4913
+    }
+   ],
+   "heldout": "skipped: the pick (mean k=1) is nearly the band edit (623/650 held-out); screening already decides"
   }
  },
  "ollama": "pass 1 spliced into the official mxfp8/nvfp4 Ollama build: 38 tensors = official mxfp8 + our delta, requantized mxfp8 (>=93.5% of each non-zero delta kept); ollama_splice_mxfp8.py",
  "conclusions": [
   "ARA removes most refusals at small capability cost",
   "routed experts add nothing on top of ARA",
-  "classic single-direction projection fails on Qwen 4, not because of the layer choice or the routed experts; stream mean vs rank still open"
+  "classic output projection fails on Qwen 4 at k up to 16 and with per-stream directions; layer choice, routed experts, rank and stream mean are all ruled out; a fitted per-module edit (ARA) is needed"
  ]
 }
