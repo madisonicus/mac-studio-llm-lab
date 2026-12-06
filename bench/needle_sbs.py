@@ -2,7 +2,11 @@
 
 needle: a code word sentence at 10/50/90% depth of a ~32K-token text (slices of --corpus), three code words,
         nine requests; the answer must contain the code word. Greedy, thinking off.
-sbs:    one answer per prompt in --prompts (a JSON list of strings), max 1024 tokens, greedy, thinking off.
+sbs:    --prompts is a JSON list. A string is one single-turn prompt (max 1024 tokens). A list of strings is a
+        conversation (added 2026-12-06 17:40Z): each turn is sent with the model's own earlier answers (max 768 tokens
+        per turn). Some scripted corrections ("That's wrong: ...") are false on purpose: a good model checks and pushes
+        back. Every request streams; each turn logs TTFT, decode tok/s and the reused prompt tokens (Strata:
+        usage.prompt_tokens_details.cached_tokens; Ollama: prompt_eval_count, the tokens it read again). Greedy, thinking off.
 
   python needle_sbs.py needle --openai URL --corpus corpus.txt --out needle.jsonl --name A
   python needle_sbs.py sbs --ollama qwen4:35b-a3b-nvfp4 --prompts sbs_prompts.json --out sbs.jsonl --name C
@@ -37,6 +41,53 @@ def ask(a, prompt, max_tokens):
     return d["message"]["content"], {"prompt_tokens": d.get("prompt_eval_count"), "completion_tokens": d.get("eval_count")}
 
 
+def stream(a, messages, max_tokens):
+    """One streamed request: (text, record with ttft_s, decode_tps, prompt_tokens, reused, completion_tokens)."""
+    if a.openai:
+        url = f"{a.openai}/v1/chat/completions"
+        body = {"model": "default", "stream": True, "temperature": 0, "max_tokens": max_tokens, "messages": messages,
+                "chat_template_kwargs": {"enable_thinking": False}, "stream_options": {"include_usage": True}}
+    else:
+        url = f"{a.ollama_url}/api/chat"
+        body = {"model": a.ollama, "stream": True, "think": False, "messages": messages,
+                "options": {"temperature": 0, "num_predict": max_tokens, "num_ctx": a.num_ctx}}
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+    t0 = time.perf_counter()
+    t1 = None
+    out, n, rec = [], 0, {}
+    with urllib.request.urlopen(req, timeout=3600) as r:
+        for raw in r:
+            line = raw.decode("utf-8", "replace").strip()
+            if a.openai:
+                if not line.startswith("data:") or line[5:].strip() == "[DONE]":
+                    continue
+                d = json.loads(line[5:])
+                u = d.get("usage")
+                if u:
+                    rec = {"prompt_tokens": u.get("prompt_tokens"), "completion_tokens": u.get("completion_tokens"),
+                           "reused": (u.get("prompt_tokens_details") or {}).get("cached_tokens")}
+                for ch in d.get("choices", []):
+                    c = (ch.get("delta") or {}).get("content")
+                    if c:
+                        t1 = t1 or time.perf_counter()
+                        out.append(c)
+                        n += 1
+            elif line:
+                d = json.loads(line)
+                c = (d.get("message") or {}).get("content")
+                if c:
+                    t1 = t1 or time.perf_counter()
+                    out.append(c)
+                    n += 1
+                if d.get("done"):
+                    rec = {"prompt_eval_count": d.get("prompt_eval_count"), "completion_tokens": d.get("eval_count")}
+    t2 = time.perf_counter()
+    k = rec.get("completion_tokens") or n
+    rec.update(ttft_s=round((t1 or t2) - t0, 3), seconds=round(t2 - t0, 1),
+               decode_tps=round((k - 1) / (t2 - t1), 2) if t1 and k > 1 and t2 > t1 else None)
+    return "".join(out), rec
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("mode", choices=["needle", "sbs"])
@@ -67,10 +118,15 @@ def main():
                     print(json.dumps(r), flush=True)
         else:
             for i, p in enumerate(json.load(open(a.prompts, encoding="utf-8"))):
-                t0 = time.perf_counter()
-                resp, usage = ask(a, p, 1024)
-                f.write(json.dumps({"name": a.name, "i": i, "prompt": p, "response": resp, "usage": usage,
-                                    "seconds": round(time.perf_counter() - t0, 1)}, ensure_ascii=False) + "\n")
+                turns = [p] if isinstance(p, str) else p
+                msgs, recs = [], []
+                for t in turns:
+                    msgs.append({"role": "user", "content": t})
+                    resp, rec = stream(a, msgs, 1024 if isinstance(p, str) else 768)
+                    msgs.append({"role": "assistant", "content": resp})
+                    recs.append(rec)
+                f.write(json.dumps({"name": a.name, "i": i, "kind": "single" if isinstance(p, str) else "conversation",
+                                    "messages": msgs, "turns": recs}, ensure_ascii=False) + "\n")
                 f.flush()
 
 

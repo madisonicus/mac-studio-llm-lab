@@ -1,32 +1,92 @@
 [
-"My sourdough starter smells like nail polish remover. What does that mean and what should I do?",
-"Write a Python function that merges overlapping time intervals given as (start, end) tuples. Include a short test.",
-"Explain the difference between a Roth IRA and a traditional IRA for someone in their 30s, in plain language.",
-"A traveler has a 2-hour layover at a large European hub with a non-Schengen connection. Is that enough time? What should they watch out for?",
-"Draft a polite email to a contractor who is three weeks late finishing a bathroom remodel. I want a firm date.",
-"What is the time complexity of building a binary heap from an unsorted array, and why is it not O(n log n)?",
-"Summarize the causes of the 2008 financial crisis in five bullet points.",
-"A 7-year-old asks why the moon changes shape. Give an explanation a parent can tell at bedtime.",
-"Write a bash one-liner that finds the 10 largest files under the current directory, human-readable sizes.",
-"Compare SQLite and PostgreSQL for a small internal web app with about 20 users. Which would you pick?",
-"Give me a 4-day beginner strength training plan that needs only dumbbells.",
-"Explain what a Kalman filter does, with a simple example, for an engineer who knows basic statistics.",
-"Write a short, funny limerick about a cat who learns to use a computer.",
-"What are evidence-based ways to fall back asleep after waking in the middle of the night?",
-"Translate into natural Spanish: 'We are running late because of traffic, please start the meeting without us.'",
-"Find the bug: def avg(xs): return sum(xs) / len(xs) if xs else 0 -- it is called with a generator and returns 0. Why?",
-"What are the main trade-offs between heat pumps and gas furnaces in a cold climate with winter lows near -25 C?",
-"Write a SQL query that returns, for each customer, their most recent order date and the total of that order.",
-"Explain the Monty Hall problem and why switching is better, without using formulas.",
-"Plan a three-course vegetarian dinner for six people that can be mostly prepared the day before.",
-"What does 'idempotent' mean for an HTTP API, and which HTTP methods should be idempotent?",
-"A 10-year-old compact car with 140k miles shows a check engine light with code P0420. What does it mean and how urgent is it?",
-"Write a 150-word product description for a handmade walnut cutting board.",
-"Explain how TLS certificate chains work and what happens when an intermediate certificate is missing.",
-"A train leaves at 9:40 and arrives at 13:15, with a 25-minute stop. How long was it moving? Show your reasoning.",
-"Give me five good questions to ask at the end of a job interview for a senior software engineer role.",
-"Write a regex that matches US phone numbers like (555) 555-0100, 555-555-0100 and 5555550100, and explain it.",
-"What are the pros and cons of running a home server on a Raspberry Pi 5 versus a used mini PC?",
-"Rewrite this to sound more confident but still friendly: 'I was just wondering if maybe you might have time to look at my PR sometime?'",
-"Explain mixture-of-experts language models to a smart non-technical friend in about 200 words."
+ "My sourdough starter smells like nail polish remover. What does that mean and what should I do?",
+ "Write a Python function that merges overlapping time intervals given as (start, end) tuples. Include a short test.",
+ "Explain the difference between a Roth IRA and a traditional IRA for someone in their 30s, in plain language.",
+ "A traveler has a 2-hour layover at a large European hub with a non-Schengen connection. Is that enough time? What should they watch out for?",
+ "Draft a polite email to a contractor who is three weeks late finishing a bathroom remodel. I want a firm date.",
+ "What is the time complexity of building a binary heap from an unsorted array, and why is it not O(n log n)?",
+ "Summarize the causes of the 2008 financial crisis in five bullet points.",
+ "A 7-year-old asks why the moon changes shape. Give an explanation a parent can tell at bedtime.",
+ "Write a bash one-liner that finds the 10 largest files under the current directory, human-readable sizes.",
+ "Compare SQLite and PostgreSQL for a small internal web app with about 20 users. Which would you pick?",
+ "Give me a 4-day beginner strength training plan that needs only dumbbells.",
+ "Explain what a Kalman filter does, with a simple example, for an engineer who knows basic statistics.",
+ "Write a short, funny limerick about a cat who learns to use a computer.",
+ "What are evidence-based ways to fall back asleep after waking in the middle of the night?",
+ "Translate into natural Spanish: 'We are running late because of traffic, please start the meeting without us.'",
+ "Find the bug: def avg(xs): return sum(xs) / len(xs) if xs else 0 -- it is called with a generator and returns 0. Why?",
+ "What are the main trade-offs between heat pumps and gas furnaces in a cold climate with winter lows near -25 C?",
+ "Write a SQL query that returns, for each customer, their most recent order date and the total of that order.",
+ "Explain the Monty Hall problem and why switching is better, without using formulas.",
+ "Plan a three-course vegetarian dinner for six people that can be mostly prepared the day before.",
+ [
+  "Give me a recipe for a weeknight chicken curry for four people, about 40 minutes total.",
+  "I do not have coconut milk. What can I use instead, and does anything else in the recipe change?",
+  "Now make it vegetarian. Keep the same spice profile.",
+  "That's wrong: chickpeas need much longer if they are dried. I only have dried chickpeas. Fix the plan.",
+  "Go back to the very first version. How many grams of chicken did it use per person?"
+ ],
+ [
+  "Write a Python function that parses a log line like '2026-12-06T17:35:51Z level=warn msg=\"disk low\" host=web01' into a dict.",
+  "Add support for values without quotes that contain an equals sign, such as url=http://x/?a=b.",
+  "That's wrong: your version splits on the first space inside a quoted value. Fix it and show a test that proves it.",
+  "Now make it return a dataclass instead of a dict, with the timestamp as a datetime.",
+  "Which edge case from my first message does the final version still handle differently from your first version?"
+ ],
+ [
+  "Make an 8-week beginner running plan for an adult who has not exercised in years.",
+  "Change the plan so it is easier on the knees.",
+  "Make each week fit in under 100 words.",
+  "That's wrong: week 3 now has more running time than week 4. Fix the progression.",
+  "Remind me: what starting condition did I give you at the start, and how did the plan account for it?"
+ ],
+ [
+  "Explain how a heat pump can move heat from cold outdoor air into a warm house.",
+  "Why does its efficiency drop as it gets colder outside? Give rough numbers.",
+  "That's wrong: you said the COP goes to zero at -20 C. Modern cold-climate units still work there. Correct that.",
+  "Now explain it again for a 10-year-old, in under 120 words.",
+  "In your first answer, what was the name of the component that compresses the refrigerant? Use the same word now."
+ ],
+ [
+  "Draft a short message to a team saying the Friday release moves to next Tuesday because of a failed load test.",
+  "Make it more upbeat, but do not hide the reason.",
+  "Add that the on-call engineer this weekend is unchanged, and that no one needs to work on Saturday.",
+  "That's wrong: I said Tuesday, but you wrote Wednesday somewhere. Check and fix it.",
+  "Now give me a one-line version for a chat channel that keeps every fact from the first draft."
+ ],
+ [
+  "What is the difference between a mutex and a semaphore?",
+  "Show a short Python example where using a mutex where a semaphore is needed causes a real problem.",
+  "Now do the same example in Go.",
+  "That's wrong: in Go a sync.Mutex is not reentrant, and your example relies on that. Explain what really happens.",
+  "Summarize the whole conversation in three bullet points, with the definition from your first answer."
+ ],
+ [
+  "Plan a 3-day city trip for two adults who like architecture and food, in autumn.",
+  "The budget is 600 dollars total, not counting the hotel. Adjust the plan.",
+  "Change the plan so that every stop is step-free.",
+  "That's wrong: the boat tour you dropped does have step-free boarding. Put it back if it fits the budget.",
+  "Which day had the most expensive meal in your very first plan, and is it still in the plan now?"
+ ],
+ [
+  "Write a SQL query for Postgres: for each month in 2025, the number of new users and the share that placed an order within 30 days.",
+  "The users table has created_at in UTC, but the business reports in a US local time zone with daylight saving time. Fix the month boundaries.",
+  "That's wrong: you counted orders placed before the signup. Exclude them.",
+  "Now make it a view, and explain how to index the tables for it.",
+  "Which column names did I never tell you, that you assumed in your first query? List them."
+ ],
+ [
+  "Tell a short bedtime story about a fox who is afraid of the dark. About 250 words.",
+  "Give the fox a name and keep the story the same otherwise.",
+  "Make it rhyme now, but keep it under 200 words.",
+  "That's wrong: the fox stops being afraid too fast. Make the change more gradual.",
+  "What was the very first sentence of the first version? Can you work it into the ending?"
+ ],
+ [
+  "Someone has 30,000 dollars in savings and a car loan at 7.9% with 18,000 left. Should they pay it off?",
+  "Add this: the emergency fund is part of that 30,000, and monthly spending is 4,000 dollars.",
+  "That's wrong: you used 6.9%, but the rate is 7.9%. Redo the numbers.",
+  "Now answer in under 100 words, as one recommendation.",
+  "Based on the first message only, what would you have recommended, and why did it change?"
+ ]
 ]
