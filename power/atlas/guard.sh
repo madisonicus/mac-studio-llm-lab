@@ -25,12 +25,31 @@ lab_mem() {
       k = (u=="G") ? n*1048576 : (u=="M") ? n*1024 : (u=="K") ? n : (u=="B") ? n/1024 : n; print "fp", $1, int(k)}'
   } | awk '{ if ($3 > m[$2]) m[$2] = $3 } END { for (p in m) s += m[p]; print int(s/1048576) }'
 }
-while true; do
+measure() {
   free=$(memory_pressure | awk '/free percentage/{gsub("%","",$5);print $5}')
   sw=$(sysctl -n vm.swapusage | grep -oE 'used = [0-9]+' | grep -oE '[0-9]+')
   disk=$(df -g /System/Volumes/Data | awk 'NR==2{print $4}')
   run=$(lab_mem)
   avail=$(vm_stat | awk '/page size of/{ps=$8} /Pages free|Pages purgeable|File-backed pages/{gsub("\\.","",$NF); s+=$NF} END{print int(s*ps/2^30)}')
+}
+# 2026-12-07: "guard.sh status" started a second guard loop as root (every argument ran the loop).
+# Now "status" only reads and prints, any other argument is an error, and a second loop refuses to start.
+case "${1:-}" in
+  status)
+    measure
+    echo "free=${free}% (stop <12) swap=${sw}M (stop >4096) disk=${disk}G (stop <20) models=${run}G (stop >80) avail=${avail}G (stop <8)"
+    grep STOP "$L" 2>/dev/null | tail -1 | sed 's/^/last stop: /'
+    exit 0 ;;
+  "") ;;
+  *) echo "usage: guard.sh [status]   (no argument: the guard loop, run by launchd lab.guard)" >&2; exit 2 ;;
+esac
+LOCK=/var/run/lab-guard.pid
+if [ -s "$LOCK" ] && kill -0 "$(cat "$LOCK")" 2>/dev/null && [ "$(cat "$LOCK")" != $$ ]; then
+  echo "guard loop already runs (pid $(cat "$LOCK")): exit" >&2; exit 1
+fi
+echo $$ > "$LOCK"
+while true; do
+  measure
   if { [ -n "$free" ] && [ "$free" -lt 12 ]; } || { [ -n "$sw" ] && [ "$sw" -gt 4096 ]; } || { [ -n "$disk" ] && [ "$disk" -lt 20 ]; } || [ "$run" -gt 80 ] || { [ -n "$avail" ] && [ "$avail" -lt 8 ]; }; then
     # Gentle stop: raise the floor to cover the job's draw, stop the job, then lower the floor slowly.
     echo 0.95 > /Users/heretic/runs/floor.target; echo 0.9 > /Users/heretic/runs/floor2.target
