@@ -1,12 +1,12 @@
 """Small capability check for an Ollama model: GSM8K, MMLU-Pro, HumanEval.
 
-A quick screen for damage after abliteration, not a benchmark score.
+A quick screen for damage after a model edit or rebuild, not a benchmark score.
 Fixed subsets (first N of each pinned test split; MMLU-Pro takes the first
 10 questions of each of its 14 categories). Thinking off, temperature 0.
 
   python capability_eval.py --ollama MODEL --name NAME --out out.jsonl
 
---mlx PATH (2026-12-05, Qwen 4 abliteration): the same items through mlx-lm in this
+--mlx PATH (2026-12-05): the same items through mlx-lm in this
 process, one prompt at a time, greedy, thinking off (enable_thinking=False in the chat
 template). Compare MLX rows only with MLX rows: backends differ.
 

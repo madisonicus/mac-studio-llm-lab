@@ -1,5 +1,5 @@
 #!/bin/bash
-# usage: launch.sh <name> <heretic-mlx args...>  -- one-shot launchd job as user heretic
+# usage: launch.sh <name> <job args...>  -- one-shot launchd job as user heretic
 set -e
 # Settle after a power return: no lab job in the first 10 minutes after boot (rack inrush + atlas load must not stack).
 boot=$(sysctl -n kern.boottime | sed -E 's/.*sec = ([0-9]+).*/\1/'); up=$(( $(date +%s) - boot ))
