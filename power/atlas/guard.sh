@@ -13,8 +13,8 @@ L=/Users/Shared/lab-arms/guard.log
 # user's Python processes (MLX lab jobs). Per process it takes the larger of RSS and the physical footprint
 # (top MEM). Measured 2026-12-05: mlx_lm.convert of Qwen 4 peaked at 15.1 GB RSS but 60.4 GB footprint;
 # a llama-server runner had 655 MB RSS (clean mmap pages) but 94 MB footprint. Not added to wired memory.
-# 2026-12-06: also the Strata Metal engine (build-metal/strata, user heretic), for the MoE SSD streaming test.
-# Its expert arena is wired; experts it reads from the SSD are file-backed pages.
+# 2026-12-06: also a Metal inference engine run as user heretic (process name strata).
+# Its arena is wired; pages it reads from files are file-backed.
 lab_mem() {
   local pids args p
   pids=$(ps -axo pid=,user=,rss=,command= | awk '!/awk/ && (($2=="heretic" && $4 ~ /python/) || /ollama runner/ || /llama-server/ || ($2=="heretic" && $4 ~ /build-metal\/strata/)) {print $1":"$3}')

@@ -10,8 +10,8 @@ Fixed subsets (first N of each pinned test split; MMLU-Pro takes the first
 process, one prompt at a time, greedy, thinking off (enable_thinking=False in the chat
 template). Compare MLX rows only with MLX rows: backends differ.
 
---openai URL --model NAME (2026-12-06, MoE SSD streaming test): the same items through an
-OpenAI-compatible server (Strata, llama-server), thinking off through
+--openai URL --model NAME (2026-12-06): the same items through an
+OpenAI-compatible server (for example llama-server), thinking off through
 chat_template_kwargs.enable_thinking=false, temperature 0.
 
 HumanEval runs the model's code in a subprocess with a timeout. Run it as an
