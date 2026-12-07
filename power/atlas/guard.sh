@@ -43,11 +43,15 @@ case "${1:-}" in
   "") ;;
   *) echo "usage: guard.sh [status]   (no argument: the guard loop, run by launchd lab.guard)" >&2; exit 2 ;;
 esac
-LOCK=/var/run/lab-guard.pid
-if [ -s "$LOCK" ] && kill -0 "$(cat "$LOCK")" 2>/dev/null && [ "$(cat "$LOCK")" != $$ ]; then
-  echo "guard loop already runs (pid $(cat "$LOCK")): exit" >&2; exit 1
+# 2026-12-07 review: the pidfile check could refuse forever when a dead guard's pid was reused by another
+# process (kill -0 succeeds), and it wrote nothing anyone reads. Now a kernel lock (lockf), released when the
+# loop dies, and every refusal goes to the guard log. The outer process holds the lock; the loop runs inside it.
+if [ -z "${GUARD_LOCKED:-}" ]; then
+  GUARD_LOCKED=1 /usr/bin/lockf -s -t 0 /var/run/lab-guard.lock /bin/bash "$0"; rc=$?
+  [ "$rc" = 75 ] && echo "$(date -u +%FT%TZ) REFUSED: another guard loop holds /var/run/lab-guard.lock" >> "$L"
+  exit "$rc"
 fi
-echo $$ > "$LOCK"
+echo $$ > /var/run/lab-guard.pid   # information only: the pid of the loop
 while true; do
   measure
   if { [ -n "$free" ] && [ "$free" -lt 12 ]; } || { [ -n "$sw" ] && [ "$sw" -gt 4096 ]; } || { [ -n "$disk" ] && [ "$disk" -lt 20 ]; } || [ "$run" -gt 80 ] || { [ -n "$avail" ] && [ "$avail" -lt 8 ]; }; then
