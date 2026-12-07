@@ -52,27 +52,47 @@ if [ -z "${GUARD_LOCKED:-}" ]; then
   exit "$rc"
 fi
 echo $$ > /var/run/lab-guard.pid   # information only: the pid of the loop
+# 2026-12-07 review: after a STOP the loop slept 300 s and measured nothing, so a second breach in that
+# time (a new load, a restarted engine) went unseen. Now the 300 s after a STOP are a cooldown: the loop
+# measures every 10 s and logs each value (COOLDOWN lines). A breach in the cooldown stops again if there
+# is something to stop. If nothing is left, it logs a BREACH line and does not repeat the floor ramp.
+COOL=300
+stoppable() {   # what a stop acts on now; empty output: nothing to stop
+  launchctl list | awk '/lab\.(heretic|queue)/{print $3}' | grep -v -e keepwarm -e flatload -e floor
+  pgrep -u heretic -x strata
+  for p in $(pgrep -u heretic python); do ps -o command= -p "$p" | grep -q -e keepwarm -e flatload -e strata/terminal/serve/server.py || echo "$p"; done
+  curl -s -m 5 127.0.0.1:11500/api/ps | grep -oE '"name":"[^"]+"' | head -1
+}
+cool_until=0
 while true; do
   measure
+  vals="free=${free}% swap=${sw}M disk=${disk}G models=${run}G avail=${avail}G"
   if { [ -n "$free" ] && [ "$free" -lt 12 ]; } || { [ -n "$sw" ] && [ "$sw" -gt 4096 ]; } || { [ -n "$disk" ] && [ "$disk" -lt 20 ]; } || [ "$run" -gt 80 ] || { [ -n "$avail" ] && [ "$avail" -lt 8 ]; }; then
+    if [ "$(date +%s)" -lt "$cool_until" ] && [ -z "$(stoppable)" ]; then
+      echo "$(date -u +%FT%TZ) BREACH in cooldown, nothing left to stop: $vals" >> $L
+      sleep 10; continue
+    fi
     # Gentle stop: raise the floor to cover the job's draw, stop the job, then lower the floor slowly.
     echo 0.95 > /Users/heretic/runs/floor.target; echo 0.9 > /Users/heretic/runs/floor2.target
     { [ "$run" -gt 80 ] || [ "$avail" -lt 8 ]; } && sleep 5 || sleep 25   # memory near the limit: stop first
     # lab.queue* jobs too (2026-12-03: the guard fired at 62 GB swap with no job to stop). The jobs set
     # AbandonProcessGroup, so a bootout leaves the Python child running: stop the heretic user's
-    # Python processes too, except the floors, and unload the test server's model.
+    # Python processes too, except the floors and the Flash-Next server (it holds no model: its engine is
+    # strata, stopped above; 2026-12-07), and unload the test server's model.
     jobs=$(launchctl list | awk '/lab\.(heretic|queue)/{print $3}' | grep -v -e keepwarm -e flatload -e floor)
     for j in $jobs; do launchctl bootout system/$j 2>/dev/null; done
     for p in $(pgrep -u heretic -x strata); do kill "$p" 2>/dev/null; done   # the Strata engine (not python)
     for p in $(pgrep -u heretic python); do
-      ps -o command= -p "$p" | grep -q -e keepwarm -e flatload || kill "$p" 2>/dev/null
+      ps -o command= -p "$p" | grep -q -e keepwarm -e flatload -e strata/terminal/serve/server.py || kill "$p" 2>/dev/null
     done
     m=$(curl -s -m 5 127.0.0.1:11500/api/ps | grep -oE '"name":"[^"]+"' | head -1 | cut -d'"' -f4)
     [ -n "$m" ] && curl -s -m 10 127.0.0.1:11500/api/generate -d "{\"model\":\"$m\",\"keep_alive\":0}" >/dev/null
     echo 0.9 > /Users/heretic/runs/floor.target; echo 0 > /Users/heretic/runs/floor2.target; sleep 25
     touch /Users/heretic/runs/floor2.stop /Users/heretic/runs/floor.stop /Users/heretic/runs/keepwarm.stop /Users/heretic/runs/flatload.stop
-    echo "$(date -u +%FT%TZ) STOP free=${free}% swap=${sw}M disk=${disk}G models=${run}G avail=${avail}G jobs: $jobs" >> $L
-    sleep 300
+    echo "$(date -u +%FT%TZ) STOP $vals jobs: $jobs" >> $L
+    cool_until=$(( $(date +%s) + COOL ))
+  elif [ "$(date +%s)" -lt "$cool_until" ]; then
+    echo "$(date -u +%FT%TZ) COOLDOWN $vals" >> $L
   fi
   sleep 10
 done
