@@ -51,7 +51,7 @@ def trunc(r):
 
 
 def looped(r, n=12, k=4):
-    w = (r.get("response") or "").split()[-600:]
+    w = ((r.get("thinking") or "") + " " + (r.get("response") or "")).split()[-600:]  # thinking: Ollama --think
     seen = {}
     for i in range(len(w) - n + 1):
         g = tuple(w[i:i + n])

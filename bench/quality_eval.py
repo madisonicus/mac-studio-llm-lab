@@ -142,6 +142,8 @@ def main():
     ap.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     ap.add_argument("--num-ctx", type=int, default=65536)
     ap.add_argument("--unload-every", type=int, default=0)
+    ap.add_argument("--think", action="store_true",
+                    help="Ollama only: think=true. The cap counts the thinking tokens too; the record keeps the thinking text")
     ap.add_argument("--tasks", default="mmlu500,lcb")
     ap.add_argument("--limit", type=int, default=0, help="per task, for a smoke test")
     ap.add_argument("--per-cat", type=int, default=36, help="MMLU-Pro questions per category")
@@ -167,6 +169,7 @@ def main():
                 if iid in done or (only is not None and iid not in only):
                     continue
                 t0 = time.perf_counter()
+                thinking = ""
                 if a.openai:
                     d = post(f"{a.openai}/v1/chat/completions", {
                         "model": a.model, "temperature": 0, "max_tokens": BUDGET[t],
@@ -176,18 +179,21 @@ def main():
                     ntok = d.get("usage", {}).get("completion_tokens", 0)
                 else:
                     d = post(f"{a.ollama_url}/api/chat", {
-                        "model": a.ollama, "stream": False, "think": False,
+                        "model": a.ollama, "stream": False, "think": a.think,
                         "messages": [{"role": "user", "content": prompt}],
                         "options": {"temperature": 0, "num_predict": BUDGET[t], "num_ctx": a.num_ctx}})
                     resp = d["message"]["content"]
+                    thinking = d["message"].get("thinking") or ""
                     ntok = d.get("eval_count", 0)
                     n += 1
                     if a.unload_every and n % a.unload_every == 0:
                         post(f"{a.ollama_url}/api/generate", {"model": a.ollama, "keep_alive": 0})
                 dt = time.perf_counter() - t0
                 ok = score(t, resp, ref)
-                f.write(json.dumps({"task": t, "id": iid, "ok": ok, "tokens": ntok, "budget": BUDGET[t], "seconds": round(dt, 2),
-                                    "response": resp}, ensure_ascii=False) + "\n")
+                rec = {"task": t, "id": iid, "ok": ok, "tokens": ntok, "budget": BUDGET[t], "seconds": round(dt, 2), "response": resp}
+                if thinking:
+                    rec["thinking"] = thinking
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
                 f.flush()
     rows = [json.loads(l) for l in open(a.out)]
     summ = {}
